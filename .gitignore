@@ -66,6 +66,7 @@ data/manifests/**
 !data/manifests/**/
 !data/manifests/**/.gitkeep
 data/clean_coco_200/**
+data/real_world_test/**
 data/output/**
 !data/output/**/
 !data/output/**/.gitkeep
