@@ -126,19 +126,31 @@ def _summarize_variant(
 
     def _at(th: float) -> dict[str, Any]:
         m = _compute_binary_metrics(y_true, y_score, th)
+        n_au_ok = int((y_score[au_m] < th).sum())
+        n_cm_ok = int((y_score[cm_m] >= th).sum())
+        n_sp_ok = int((y_score[sp_m] >= th).sum())
+        n_tp_ok = int((y_score[y_true == 1] >= th).sum())
+        m["counts"] = {
+            "clean_ok": f"{n_au_ok}/{int(au_m.sum())}",
+            "copy_move_ok": f"{n_cm_ok}/{int(cm_m.sum())}",
+            "splicing_ok": f"{n_sp_ok}/{int(sp_m.sum())}",
+            "total_tampered_ok": f"{n_tp_ok}/{int((y_true == 1).sum())}",
+        }
         m["per_class"] = {
-            "clean_specificity": round(float((y_score[au_m] < th).mean()), 4),
-            "copy_move_recall": round(float((y_score[cm_m] >= th).mean()), 4),
-            "splicing_recall": round(float((y_score[sp_m] >= th).mean()), 4),
+            "clean_specificity": round(n_au_ok / float(au_m.sum()), 4),
+            "copy_move_recall": round(n_cm_ok / float(cm_m.sum()), 4),
+            "splicing_recall": round(n_sp_ok / float(sp_m.sum()), 4),
         }
         return m
 
-    th_90 = float(np.quantile(y_score[au_m], 0.90))
-    th_92 = float(np.quantile(y_score[au_m], 0.92))
+    th_90 = float(np.quantile(y_score[au_m], 0.90)) + 1e-6
+    th_92 = float(np.quantile(y_score[au_m], 0.92)) + 1e-6
+    th_95 = float(np.quantile(y_score[au_m], 0.95)) + 1e-6
     return {
-        "at_v3_threshold_0_3562": _at(cal_th),
+        f"at_calibrated_threshold_{cal_th}": _at(cal_th),
         "at_90pct_clean_spec": _at(th_90),
         "at_92pct_clean_spec": _at(th_92),
+        "at_95pct_clean_spec": _at(th_95),
     }
 
 
@@ -148,6 +160,7 @@ def run_multiscale_evaluation(
     calibration_json: Path,
     output_json: Path,
     input_size: int = 512,
+    skip_native_roi: bool = False,
 ) -> dict[str, Any]:
     cal_data = json.loads(calibration_json.read_text(encoding="utf-8"))
     cal_th = float(cal_data.get("dl_only_threshold", 0.3562))
@@ -215,19 +228,22 @@ def run_multiscale_evaluation(
                 )
 
             # 3. 1:1 Doğal Çözünürlük ROI (0x küçültme!)
-            peak_idx = int(np.argmax(stitched_anom))
-            py_med, px_med = divmod(peak_idx, mw)
-            cy_orig = int(round((py_med + 0.5) * (orig_h / float(mh))))
-            cx_orig = int(round((px_med + 0.5) * (orig_w / float(mw))))
+            if skip_native_roi:
+                s_native_roi = s_tile_max
+            else:
+                peak_idx = int(np.argmax(stitched_anom))
+                py_med, px_med = divmod(peak_idx, mw)
+                cy_orig = int(round((py_med + 0.5) * (orig_h / float(mh))))
+                cx_orig = int(round((px_med + 0.5) * (orig_w / float(mw))))
 
-            rx0 = int(np.clip(cx_orig - input_size // 2, 0, max(0, orig_w - input_size)))
-            ry0 = int(np.clip(cy_orig - input_size // 2, 0, max(0, orig_h - input_size)))
-            roi_crop = img[ry0 : min(orig_h, ry0 + input_size), rx0 : min(orig_w, rx0 + input_size)]
-            r_sq, r_v, _ = smart_letterbox_to_square(roi_crop, target_size=input_size)
-            xr, vr = _to_tensors(r_sq, r_v)
-            out_roi = model(xr.unsqueeze(0).to(device), valid_mask=vr.unsqueeze(0).to(device))
-            dl_roi, _, _ = _score_outputs(out_roi, vr.unsqueeze(0).to(device), k5)
-            s_native_roi = float(dl_roi[0])
+                rx0 = int(np.clip(cx_orig - input_size // 2, 0, max(0, orig_w - input_size)))
+                ry0 = int(np.clip(cy_orig - input_size // 2, 0, max(0, orig_h - input_size)))
+                roi_crop = img[ry0 : min(orig_h, ry0 + input_size), rx0 : min(orig_w, rx0 + input_size)]
+                r_sq, r_v, _ = smart_letterbox_to_square(roi_crop, target_size=input_size)
+                xr, vr = _to_tensors(r_sq, r_v)
+                out_roi = model(xr.unsqueeze(0).to(device), valid_mask=vr.unsqueeze(0).to(device))
+                dl_roi, _, _ = _score_outputs(out_roi, vr.unsqueeze(0).to(device), k5)
+                s_native_roi = float(dl_roi[0])
 
             # Piksel yerelleştirme (Global %40 + 2x2 Karo %60 birleşimi, med boyutta)
             if it.manip_type in ("copy_move", "splicing") and it.mask_path is not None:
@@ -307,6 +323,7 @@ def main() -> None:
     parser.add_argument("--weights", type=Path, default=Path("models/v3_trained/forensivision_v3_best.pt"))
     parser.add_argument("--calibration", type=Path, default=Path("models/v3_trained/forensivision_v3_calibration.json"))
     parser.add_argument("--output-json", type=Path, default=Path("data/output/real_world_multiscale_v3_report.json"))
+    parser.add_argument("--skip-native-roi", action="store_true")
     args = parser.parse_args()
 
     items, _ = prepare_real_world_dataset(args.base_dir, seed=42, regenerate=False)
@@ -315,6 +332,7 @@ def main() -> None:
         weights_path=args.weights,
         calibration_json=args.calibration,
         output_json=args.output_json,
+        skip_native_roi=args.skip_native_roi,
     )
     print("\n✅ Çok-Ölçekli Değerlendirme Tamamlandı! Özet:", flush=True)
     print(json.dumps(report, indent=2, ensure_ascii=False), flush=True)

@@ -1,0 +1,89 @@
+{
+  "dl_only_threshold": 0.3037,
+  "casia_v2_test_jpeg_q90": {
+    "threshold": 0.3037,
+    "clean_specificity": 0.9312,
+    "copy_move_recall": 0.6243,
+    "splicing_recall": 0.8783,
+    "tampered_recall": 0.7513,
+    "accuracy": 0.8113,
+    "precision": 0.9562,
+    "f1_score": 0.8415,
+    "roc_auc": 0.9405,
+    "localization": {
+      "copy_move_iou": 0.2217,
+      "copy_move_dice": 0.294,
+      "splicing_iou": 0.6449,
+      "splicing_dice": 0.7068
+    }
+  },
+  "casia_v2_test_raw": {
+    "threshold": 0.3037,
+    "clean_specificity": 0.8942,
+    "copy_move_recall": 0.8201,
+    "splicing_recall": 0.9418,
+    "tampered_recall": 0.881,
+    "accuracy": 0.8854,
+    "precision": 0.9433,
+    "f1_score": 0.9111,
+    "roc_auc": 0.9598,
+    "localization": {
+      "copy_move_iou": 0.3919,
+      "copy_move_dice": 0.4754,
+      "splicing_iou": 0.7512,
+      "splicing_dice": 0.808
+    }
+  },
+  "main_test_jpeg_q90": {
+    "threshold": 0.3037,
+    "clean_specificity": 0.915,
+    "copy_move_recall": 0.76,
+    "splicing_recall": 0.8875,
+    "tampered_recall": 0.8237,
+    "accuracy": 0.8542,
+    "precision": 0.9509,
+    "f1_score": 0.8828,
+    "roc_auc": 0.9387,
+    "localization": {
+      "copy_move_iou": 0.4984,
+      "copy_move_dice": 0.5759,
+      "splicing_iou": 0.6406,
+      "splicing_dice": 0.7246
+    }
+  },
+  "multi_format_robustness": {
+    "png": {
+      "threshold": 0.3037,
+      "clean_specificity": 0.945,
+      "copy_move_recall": 0.735,
+      "splicing_recall": 0.85,
+      "tampered_recall": 0.7925,
+      "accuracy": 0.8433,
+      "precision": 0.9665,
+      "f1_score": 0.8709,
+      "roc_auc": 0.9391
+    },
+    "jpeg_q75": {
+      "threshold": 0.3037,
+      "clean_specificity": 0.93,
+      "copy_move_recall": 0.67,
+      "splicing_recall": 0.785,
+      "tampered_recall": 0.7275,
+      "accuracy": 0.795,
+      "precision": 0.9541,
+      "f1_score": 0.8255,
+      "roc_auc": 0.8943
+    },
+    "whatsapp": {
+      "threshold": 0.3037,
+      "clean_specificity": 0.885,
+      "copy_move_recall": 0.685,
+      "splicing_recall": 0.77,
+      "tampered_recall": 0.7275,
+      "accuracy": 0.78,
+      "precision": 0.9268,
+      "f1_score": 0.8151,
+      "roc_auc": 0.8885
+    }
+  }
+}
