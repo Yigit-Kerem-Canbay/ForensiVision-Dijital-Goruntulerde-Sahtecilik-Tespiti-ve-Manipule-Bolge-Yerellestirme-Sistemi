@@ -1,0 +1,31 @@
+{
+  "dl_only_threshold": 0.315,
+  "casia_v2_test_jpeg_q90": {
+    "threshold": 0.315,
+    "clean_specificity": 0.931,
+    "tampered_recall": 0.709,
+    "accuracy": 0.783,
+    "roc_auc": 0.9364
+  },
+  "casia_v2_test_raw": {
+    "threshold": 0.315,
+    "clean_specificity": 0.931,
+    "tampered_recall": 0.833,
+    "accuracy": 0.866,
+    "roc_auc": 0.9567
+  },
+  "main_test_jpeg_q90": {
+    "threshold": 0.315,
+    "clean_specificity": 0.93,
+    "tampered_recall": 0.729,
+    "accuracy": 0.796,
+    "roc_auc": 0.908
+  },
+  "imd2020_test_single": {
+    "threshold": 0.315,
+    "clean_specificity": 0.636,
+    "tampered_recall": 0.727,
+    "accuracy": 0.682,
+    "roc_auc": 0.8017
+  }
+}
