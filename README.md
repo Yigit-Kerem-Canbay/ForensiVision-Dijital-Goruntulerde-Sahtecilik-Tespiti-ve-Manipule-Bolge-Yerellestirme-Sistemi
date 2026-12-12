@@ -20,6 +20,7 @@
 
 ## 📑 İçindekiler
 
+0. [Canlı Uygulama Vitrini (ForensiVision V5 Stüdyo)](#0-canlı-uygulama-vitrini-forensivision-v5-stüdyo)
 1. [Proje Özeti ve Neden ForensiVision V5?](#1-proje-özeti-ve-neden-forensivision-v5)
 2. [V1 → V5 Gelişim Özeti](#2-v1--v5-gelişim-özeti)
 3. [Tespit Edilen Manipülasyonlar ve Karar Mekanizması](#3-tespit-edilen-manipülasyonlar-ve-karar-mekanizması)
@@ -31,6 +32,20 @@
 9. [Kurulum, Çalıştırma ve Testler](#9-kurulum-çalıştırma-ve-testler)
 10. [Dürüst Sınırlılıklar ve Kapsam Beyanı](#10-dürüst-sınırlılıklar-ve-kapsam-beyanı)
 11. [Fikri Mülkiyet, Lisans ve Geliştirici](#11-fikri-mülkiyet-lisans-ve-geliştirici)
+
+---
+
+## 0. Canlı Uygulama Vitrini (ForensiVision V5 Stüdyo)
+
+Aşağıdaki ekran görüntüleri, **ForensiVision V5**'in CPU üzerinde gerçek zamanlı çalıştırılarak alınan canlı çıktılarıdır. Her iki testte de sol panelde SQLite geçmiş kayıtları (`3060×4080` temiz telefon fotoğrafı `%39.2 < %46.0` → **Temiz**), sağ panelde 6-geçişli pencere skorları ve EXIF incelemesi yer alır:
+
+### Copy-Move (Klonlama) Tespiti & Kaynak-Hedef Yerelleştirme (`%95.7` — `7.63 sn`)
+![ForensiVision V5 Copy-Move Canlı Demo](docs/screenshots/studio_copymove_demo.jpg)
+*DEFACTO Copy-Move (`0_000000000321.tif`, `640×480px`): Hem kopyalanan kaynak hem yapıştırılan hedef bölge sarı konturla milimetrik çizildi; soldaki dokunulmamış sandviçe sıfır yanlış pozitif.*
+
+### Mikro Ölçekli Splicing (Montaj) Tespiti (`%0.17` Alan — `9.39 sn`)
+![ForensiVision V5 Splicing Canlı Demo](docs/screenshots/studio_splicing_demo.jpg)
+*DEFACTO Splicing (`1_000000096106.tif`, `640×426px`): Gökyüzündeki tüm fotoğrafın yalnızca `%0.17`'sini kaplayan ekleme, ablasyonla eklenen **Merkez Karo** (`%50.0`) sayesinde tam nokta atışı yakalandı.*
 
 ---
 
@@ -239,7 +254,8 @@ ForensiVision/
 │       └── types.ts           # TypeScript veri sözleşmeleri
 ├── docs/
 │   ├── v1_to_v5_evolution_report.md  # V1 -> V5 mühendislik raporu
-│   └── figures/                      # 5 adet 300 DPI yüksek çözünürlüklü grafik
+│   ├── figures/                      # 5 adet 300 DPI yüksek çözünürlüklü grafik
+│   └── screenshots/                  # Canlı web arayüzü vitrin ekran görüntüleri
 ├── notebooks/                 # Kaggle V4/V5 eğitim, mega-benchmark ve kalibrasyon notebook'ları
 ├── scripts/
 │   ├── start_studio.ps1       # Tek komutla backend + frontend başlatıcı
