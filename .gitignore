@@ -93,3 +93,9 @@ htmlcov/
 *.log
 scratch/
 tmp/
+
+# Frontend & runtime history
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+data/history/
