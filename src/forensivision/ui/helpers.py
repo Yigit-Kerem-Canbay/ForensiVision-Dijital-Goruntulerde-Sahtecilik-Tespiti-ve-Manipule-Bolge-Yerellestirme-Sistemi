@@ -66,6 +66,7 @@ def load_uploaded_image(
         raise ValueError(f"Yüklenen dosya geçerli bir görüntü dosyası olarak çözümlenemedi: {e}") from e
 
     # 2. OpenCV ile baytlardan okuma
+    # Bayt akışını gri seviye görüntü olarak çöz ve orijinal görüntü boyutlarıyla karşılaştır
     np_arr = np.frombuffer(raw_bytes, np.uint8)
     image_bgr = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
 
@@ -115,6 +116,7 @@ def validate_and_load_ground_truth(
     if len(raw_bytes) == 0:
         return None
 
+    # Bayt akışını gri seviye görüntü olarak çöz ve orijinal görüntü boyutlarıyla karşılaştır
     np_arr = np.frombuffer(raw_bytes, np.uint8)
     mask_raw = cv2.imdecode(np_arr, cv2.IMREAD_GRAYSCALE)
 
@@ -215,6 +217,7 @@ def generate_export_payload(
         ),
     }
 
+    # Copy-Move analiz sonucu mevcutsa özet alanlarını dışa aktarım sözlüğüne ekle
     if copy_move_result is not None:
         payload["copy_move_analysis"] = {
             "is_tampered": copy_move_result.is_tampered,
@@ -227,6 +230,7 @@ def generate_export_payload(
             "config": copy_move_result.to_dict().get("config"),
         }
 
+    # Splicing analiz sonucu mevcutsa ELA/gürültü özetlerini dışa aktarım sözlüğüne ekle
     if splicing_result is not None:
         payload["splicing_analysis"] = {
             "is_suspicious": splicing_result.is_suspicious,

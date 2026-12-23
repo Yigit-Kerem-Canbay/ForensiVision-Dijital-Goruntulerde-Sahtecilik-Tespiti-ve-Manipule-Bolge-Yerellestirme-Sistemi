@@ -83,6 +83,7 @@ def _extract_5_medium_tiles(
 
 
 def _px_metrics(pred_bin: np.ndarray, gt_bin: np.ndarray) -> tuple[float, float]:
+    """İkili tahmin ve doğruluk maskeleri arasındaki IoU ve Dice skorlarını hesaplar."""
     tp = float((pred_bin * gt_bin).sum())
     p_s = float(pred_bin.sum())
     g_s = float(gt_bin.sum())
@@ -100,6 +101,8 @@ def run_ablation(
     input_size: int = 512,
     skip_roi: bool = False,
 ) -> dict[str, Any]:
+    """5-geçişli baz yöntem ile 6/7-geçişli piramit stratejilerini gerçek dünya kümesinde kıyaslar."""
+    # Kalibrasyon eşiğini yükle ve V4 modelini başlat
     cal_data = json.loads(calibration_json.read_text(encoding="utf-8"))
     cal_th = float(cal_data.get("dl_only_threshold", 0.3037))
 
@@ -232,6 +235,7 @@ def run_ablation(
             if (idx + 1) % 30 == 0 or (idx + 1) == len(items):
                 print(f"   ⏳ İlerleme: {idx + 1}/{len(items)} ({time.time() - t0:.1f} sn)", flush=True)
 
+    # Strateji skorlarını hesapla, JSON raporunu kaydet ve karşılaştırma tablosunu yazdır
     y_true = np.array([r["is_tampered"] for r in records], dtype=np.int32)
     mtypes = np.array([r["manip_type"] for r in records])
     s_g = np.array([r["s_global"] for r in records], dtype=np.float64)
@@ -286,6 +290,7 @@ def run_ablation(
 
 
 def main() -> None:
+    """Komut satırı argümanlarını ayrıştırır ve V4 piramit ablasyon testini başlatır."""
     parser = argparse.ArgumentParser(description="ForensiVision Çok-Ölçekli & 6-Geçişli Merkez Örtüşme Testi")
     parser.add_argument("--weights", type=Path, default=Path("models/v4_trained/forensivision_v4_best.pt"))
     parser.add_argument("--calibration", type=Path, default=Path("models/v4_trained/forensivision_v4_calibration.json"))

@@ -32,6 +32,7 @@ def _read_model_source() -> str:
 
 
 def build_cell_2_setup() -> str:
+    """Donanım kurulumu ve ForensiVisionV2Net model kodunu içeren 2. notebook hücresini oluşturur."""
     model_src = _read_model_source()
     setup_header = """# 1. Donanım, Kütüphane Kurulumu ve ForensiVisionV2Net Mimarisi
 import os
@@ -454,7 +455,9 @@ print(f'\\n💾 Tam rapor kaydedildi: {out_json_path}', flush=True)
 
 
 def build_casia_notebook_file(out_path: str | Path = "notebooks/forensivision_v2_casia_test.ipynb") -> Path:
+    """Tüm hücreleri birleştirerek CASIA v2 Zero-Shot değerlendirme notebook'unu (.ipynb) üretir."""
     def make_code_cell(src: str) -> dict:
+        """Ham Python kaynak metnini Jupyter kod hücresi sözlüğüne dönüştürür."""
         lines = [line + "\n" for line in src.strip().splitlines()]
         if lines:
             lines[-1] = lines[-1].rstrip("\n")
@@ -467,6 +470,7 @@ def build_casia_notebook_file(out_path: str | Path = "notebooks/forensivision_v2
         }
 
     def make_md_cell(src: str) -> dict:
+        """Markdown metnini Jupyter açıklama hücresi sözlüğüne dönüştürür."""
         lines = [line + "\n" for line in src.strip().splitlines()]
         if lines:
             lines[-1] = lines[-1].rstrip("\n")

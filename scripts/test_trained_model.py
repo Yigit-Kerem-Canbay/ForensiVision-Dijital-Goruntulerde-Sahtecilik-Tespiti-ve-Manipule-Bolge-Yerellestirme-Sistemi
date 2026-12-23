@@ -14,7 +14,10 @@ import torch.nn as nn
 import torchvision.models as models
 
 class ForensicUNet(nn.Module):
+    """ResNet-34 kodlayıcılı çok görevli (segmentasyon + sınıflandırma) U-Net modeli."""
+
     def __init__(self, pretrained=False):
+        """Kodlayıcı, atlamalı bağlantılı kod çözücü ve tahmin başlıklarını tanımlar."""
         super().__init__()
         base = models.resnet34(weights=None)
         self.in_block = nn.Sequential(base.conv1, base.bn1, base.relu)
@@ -50,6 +53,7 @@ class ForensicUNet(nn.Module):
         )
 
     def forward(self, x):
+        """Girdi görüntüsünden piksel segmentasyon haritası ve görüntü seviyesi sınıflandırma logiti üretir."""
         x0 = self.in_block(x)
         x1 = self.enc1(self.pool(x0))
         x2 = self.enc2(x1)
@@ -69,6 +73,7 @@ class ForensicUNet(nn.Module):
 
 
 def predict_image(model, img_path: Path):
+    """Tek bir görüntüyü ön işler, modelden geçirir ve olasılık/karar özetini döndürür."""
     with open(img_path, "rb") as f:
         buf = f.read()
     arr = np.frombuffer(buf, dtype=np.uint8)
@@ -103,6 +108,7 @@ def predict_image(model, img_path: Path):
 
 
 def main():
+    """Eğitilmiş PyTorch ağırlıklarını yükler ve temiz, Copy-Move ile Splicing örnekleri üzerinde test eder."""
     print("=" * 70)
     print("FORENSIVISION CANLI MODEL TESTİ")
     print("=" * 70)

@@ -47,15 +47,19 @@ class SRMFilterBank(nn.Module):
     """
 
     def __init__(self, learnable_channels: int = 9) -> None:
+        """Sabit SRM yüksek geçiren çekirdeklerini ve öğrenilebilir Bayar katmanını başlatır."""
         super().__init__()
+        # Sabit 9 kanallı (3 çekirdek x 3 RGB kanal) SRM yüksek geçiren filtre bankası
         srm_kernels = self._build_srm_kernels()
         self.register_buffer("srm_weight", srm_kernels)
 
+        # Öğrenilebilir Softmax-Bayar kısıtlı 5x5 evrişim katmanı
         self.bayar_conv = nn.Conv2d(3, learnable_channels, kernel_size=5, padding=2, bias=False)
         nn.init.kaiming_normal_(self.bayar_conv.weight)
 
     @staticmethod
     def _build_srm_kernels() -> torch.Tensor:
+        """3 temel 5x5 SRM yüksek geçiren çekirdeği oluşturup 3 RGB kanala çoğaltır (9, 3, 5, 5)."""
         q1 = torch.tensor(
             [
                 [0, 0, 0, 0, 0],
@@ -115,7 +119,10 @@ class SRMFilterBank(nn.Module):
         return (w_norm + center_patch) / float(b_in)
 
     def forward(self, x_rgb: torch.Tensor) -> torch.Tensor:
+        """Girdi RGB tensöründen (B, 3, H, W) 18 kanallı uzamsal gürültü kalıntısı (SRM + Bayar) üretir."""
+        # Sabit SRM tepkilerini [-2, 2] aralığında kırparak aşırı uçları bastır
         srm_out = torch.clamp(F.conv2d(x_rgb, self.srm_weight, padding=2), -2.0, 2.0)
+        # Merkez=-1, çevre=+1 kısıtlı öğrenilebilir Bayar filtrelerini uygula
         bayar_w = self._get_constrained_bayar_weights()
         bayar_out = F.conv2d(x_rgb, bayar_w, padding=2)
         return torch.cat([srm_out, bayar_out], dim=1)
@@ -131,6 +138,7 @@ class DCTSpectralExtractor(nn.Module):
     """
 
     def __init__(self, out_channels: int = 32) -> None:
+        """Sabit 8x8 DCT frekans bazlarını ve 1/8 ölçekli spektral projeksiyon bloğunu kurar."""
         super().__init__()
         dct_bases = self._build_8x8_dct_bases()  # (15, 1, 8, 8) - DC hariç 15 AC frekans bandı
         self.register_buffer("dct_weight", dct_bases)
@@ -142,6 +150,7 @@ class DCTSpectralExtractor(nn.Module):
 
     @staticmethod
     def _build_8x8_dct_bases() -> torch.Tensor:
+        """Ortonormal 8x8 2B DCT AC frekans bazlarını (15, 1, 8, 8) oluşturur."""
         bs = 8
         bases = []
         y, x = torch.meshgrid(torch.arange(bs, dtype=torch.float32), torch.arange(bs, dtype=torch.float32), indexing="ij")
@@ -173,9 +182,11 @@ class NoiseResidualStem(nn.Module):
     """SRM + Bayar uzamsal gürültü kalıntısı ile tam 8x8 hizalı DCT frekans enerjisini birleştiren adli kol."""
 
     def __init__(self, out_c4: int = 64, out_c8: int = 128) -> None:
+        """Akış 2 bileşenlerini (SRM+Bayar uzamsal gürültü ve 8x8 DCT frekans çıkarıcı) başlatır."""
         super().__init__()
         self.srm_bayar = SRMFilterBank(learnable_channels=9)  # 18 kanal
         self.dct_branch = DCTSpectralExtractor(out_channels=32)
+        # 1/4 ölçeğe kadar inen SRM+Bayar uzamsal gürültü kodlayıcısı
         self.stage1 = nn.Sequential(
             nn.Conv2d(18, 32, kernel_size=3, stride=2, padding=1, bias=False),
             nn.BatchNorm2d(32),
@@ -196,9 +207,12 @@ class NoiseResidualStem(nn.Module):
         )
 
     def forward(self, x_rgb: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """1/4 ve 1/8 ölçeklerinde birleşik uzamsal gürültü + 8x8 DCT spektral özellik haritaları üretir."""
+        # Uzamsal SRM+Bayar kalıntılarını çıkar ve 1/4 (n4) ile 1/8 (s8) ölçeklerine indirge
         noise = self.srm_bayar(x_rgb)
         n4 = self.stage1(noise)              # (B, out_c4, H/4, W/4)
         s8 = self.stage2_srm(n4)             # (B, out_c8 - 32, H/8, W/8)
+        # Tam 8x8 JPEG blok hizalı DCT frekans enerjisini çıkarıp 1/8 ölçekte birleştir
         f8 = self.dct_branch(x_rgb)          # (B, 32, H/8, W/8) - Tam 8x8 JPEG blok hizalı!
         if f8.shape[2:] != s8.shape[2:]:
             f8 = F.interpolate(f8, size=s8.shape[2:], mode="bilinear", align_corners=False)
@@ -222,6 +236,7 @@ class SelfCorrelation2D(nn.Module):
         top_k: int = 8,
         exclusion_radius: int = 3,
     ) -> None:
+        """2B Öz-Korelasyon ve öteleme vektörü çıkarım katmanlarını kurar."""
         super().__init__()
         out_c = out_channels if out_channels is not None else (in_channels // 2)
         self.proj = nn.Sequential(
@@ -242,6 +257,7 @@ class SelfCorrelation2D(nn.Module):
     def _get_spatial_buffers(
         self, h: int, w: int, device: torch.device
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Yakın komşuluk dışlama maskesini ve normalize (x, y) koordinat ızgarasını önbellekten üretir."""
         key = (h, w, str(device))
         if key in self._cached_grid:
             return self._cached_grid[key]
@@ -261,14 +277,21 @@ class SelfCorrelation2D(nn.Module):
     def forward(
         self, feat: torch.Tensor, valid_mask_2d: torch.Tensor | None = None
     ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Tüm yama çiftleri arasında L2-normalize kosinüs benzerliği ve top-1 öteleme vektörü hesaplar.
+
+        Returns:
+            (corr_feat, max_sim_map): Kod çözücü için öz-korelasyon özellikleri ve [0, 1] benzerlik haritası.
+        """
         b, _, h, w = feat.shape
         n = h * w
+        # Özellikleri düşük boyutlu uzaya yansıtıp L2-normalize et ve tüm çiftler için N x N kosinüs benzerliği kur
         z = self.proj(feat)
         z = F.normalize(z, p=2, dim=1)
 
         flat = z.view(b, z.shape[1], n)
         sim = torch.bmm(flat.transpose(1, 2), flat)  # (B, N, N)
 
+        # Öz-eşleşmeyi önlemek için yakın komşuluğu (exclusion_radius) maskele
         invalid_mask, norm_xs, norm_ys = self._get_spatial_buffers(h, w, feat.device)
         sim = sim.masked_fill(invalid_mask.unsqueeze(0), -1.0)
 
@@ -278,6 +301,7 @@ class SelfCorrelation2D(nn.Module):
             pair_valid = tok_valid.unsqueeze(2) & tok_valid.unsqueeze(1)  # (B, N, N)
             sim = sim.masked_fill(~pair_valid, -1.0)
 
+        # En yüksek K benzerlik değerini ve 1.-K. komşu farkını (Lowe belirginliği) çıkar
         k = min(self.top_k, max(2, n - 1))
         topk_vals, topk_idx = torch.topk(sim, k=k, dim=-1)  # (B, N, K)
         topk_vals = topk_vals.clamp(min=0.0)
@@ -330,7 +354,9 @@ class ForensiVisionV2Net(nn.Module):
     """
 
     def __init__(self, pretrained_backbone: bool = True) -> None:
+        """Üç akışlı SwinV2-Tiny + SRM/Bayar/DCT + 2B Öz-Korelasyon ağını ve 4 başlığını kurar."""
         super().__init__()
+        # Akış 1: Anlamsal ve Bağlamsal Omurga — SwinV2-Tiny Hiyerarşik Transformer
         if pretrained_backbone:
             try:
                 swin = swin_v2_t(weights=Swin_V2_T_Weights.IMAGENET1K_V1)
@@ -344,6 +370,7 @@ class ForensiVisionV2Net(nn.Module):
             swin = swin_v2_t(weights=None)
         self.rgb_features = swin.features
 
+        # ImageNet RGB normalizasyon sabitleri
         self.register_buffer(
             "rgb_mean", torch.tensor([0.485, 0.456, 0.406], dtype=torch.float32).view(1, 3, 1, 1)
         )
@@ -351,10 +378,10 @@ class ForensiVisionV2Net(nn.Module):
             "rgb_std", torch.tensor([0.229, 0.224, 0.225], dtype=torch.float32).view(1, 3, 1, 1)
         )
 
-        # Akış 2: SRM + Bayar Uzamsal Gürültü + 8x8 DCT Spektral Frekans Kolu
+        # Akış 2: Adli Gürültü + Frekans Akışı — SRM + Softmax-Bayar + 8x8 DCT
         self.noise_stem = NoiseResidualStem(out_c4=64, out_c8=128)
 
-        # Akış 3: Hem Anlamsal (SwinV2) hem Adli Gürültü/DCT (n8->n16/n32) birleşik Öz-Korelasyon (Copy-Move)
+        # Akış 3: 2B Öteleme Vektörlü Öz-Korelasyon — Anlamsal + Adli Gürültü Birleşik Copy-Move Modülü
         self.corr_s16 = SelfCorrelation2D(
             in_channels=384 + 128, out_channels=192, proj_channels=128, top_k=8, exclusion_radius=2
         )
@@ -362,6 +389,7 @@ class ForensiVisionV2Net(nn.Module):
             in_channels=768 + 128, out_channels=384, proj_channels=128, top_k=6, exclusion_radius=1
         )
 
+        # U-Net Tarzı Çok Ölçekli Füzyon Kod Çözücü (1/4, 1/8, 1/16, 1/32 yanal projeksiyonları)
         embed_dim = 192
         self.lat4 = nn.Sequential(
             nn.Conv2d(96 + 64, embed_dim, kernel_size=1, bias=False),
@@ -393,6 +421,7 @@ class ForensiVisionV2Net(nn.Module):
             nn.GELU(),
         )
 
+        # 4 Çıktı Başlığı: Piksel Maskesi, TruFor Güvenilirlik Haritası, Sınır (Edge) ve Görüntü Sınıflandırma
         self.mask_head = nn.Conv2d(embed_dim, 1, kernel_size=1)
         self.conf_head = nn.Conv2d(embed_dim, 1, kernel_size=1)
         self.edge_head = nn.Conv2d(embed_dim, 1, kernel_size=1)
@@ -405,6 +434,7 @@ class ForensiVisionV2Net(nn.Module):
         )
 
     def _extract_swin_pyramid(self, x_norm: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """SwinV2-Tiny omurgasından 1/4, 1/8, 1/16 ve 1/32 ölçekli NCHW özellik piramidini çıkarır."""
         h = x_norm
         h = self.rgb_features[0](h)
         h = self.rgb_features[1](h)
@@ -426,21 +456,28 @@ class ForensiVisionV2Net(nn.Module):
     def forward(
         self, x_rgb: torch.Tensor, valid_mask: torch.Tensor | None = None
     ) -> ForensiVisionV2Output:
+        """Üç akışı çalıştırır, U-Net füzyon kod çözücüde birleştirir ve 4 adli başlık çıktısı üretir.
+
+        Args:
+            x_rgb: [0, 1] aralığında (B, 3, H, W) RGB görüntü tensörü.
+            valid_mask: İsteğe bağlı (B, 1, H, W) letterbox dolgu olmayan gerçek piksel maskesi.
+        """
         orig_h, orig_w = x_rgb.shape[2], x_rgb.shape[3]
 
-        # 1. Uzamsal Gürültü (SRM+Bayar) + 8x8 DCT Spektral Frekans akışı
+        # Akış 2: Uzamsal Gürültü (SRM+Bayar) + 8x8 DCT Spektral Frekans akışı
         n4, n8 = self.noise_stem(x_rgb)
 
-        # 2. RGB SwinV2 Transformer akışı
+        # Akış 1: RGB SwinV2-Tiny Transformer akışı (4 ölçekli hiyerarşik özellik piramidi)
         x_norm = (x_rgb - self.rgb_mean) / self.rgb_std
         f4, f8, f16, f32 = self._extract_swin_pyramid(x_norm)
 
-        # 3. Gürültü Destekli Öteleme Vektörlü Öz-Korelasyon (Copy-Move)
+        # Akış 3: Gürültü Destekli Öteleme Vektörlü 2B Öz-Korelasyon (Copy-Move)
         # Hem anlamsal SwinV2 (f16, f32) hem de SRM/Bayar/DCT adli gürültü (n16, n32) özelliklerini
         # birlikte eşleştirerek doğal tekrarlı dokularda (pencere, tuğla) yanlış alarmı önler.
         n16 = F.adaptive_avg_pool2d(n8, output_size=(f16.shape[2], f16.shape[3]))
         n32 = F.adaptive_avg_pool2d(n8, output_size=(f32.shape[2], f32.shape[3]))
 
+        # Letterbox dolgu alanlarının öz-korelasyon ve kayıp hesabını bozmaması için ölçekli geçerlilik maskeleri
         v4: torch.Tensor | None = None
         v16: torch.Tensor | None = None
         v32: torch.Tensor | None = None
@@ -452,7 +489,7 @@ class ForensiVisionV2Net(nn.Module):
         c16, sim16 = self.corr_s16(torch.cat([f16, n16], dim=1), valid_mask_2d=v16)
         c32, sim32 = self.corr_s32(torch.cat([f32, n32], dim=1), valid_mask_2d=v32)
 
-        # 4. Çok ölçekli birleştirme
+        # U-Net Füzyon Kod Çözücü: 4 ölçeği 1/4 çözünürlükte (target_h4, target_w4) hizalayıp birleştir
         target_h4, target_w4 = f4.shape[2], f4.shape[3]
         p4 = self.lat4(torch.cat([f4, n4], dim=1))
         p8 = F.interpolate(
@@ -481,12 +518,13 @@ class ForensiVisionV2Net(nn.Module):
         if v4 is not None:
             fused = fused * v4
 
+        # 3 yoğun uzamsal başlık (mask, confidence, edge) ve birleşik öz-korelasyon ısı haritası
         mask_logits_4 = self.mask_head(fused)
         conf_logits_4 = self.conf_head(fused)
         edge_logits_4 = self.edge_head(fused)
         corr_map_4 = torch.maximum(sim16_up, sim32_up)
 
-        # 5. Güvenilirlik Ağırlıklı Görüntü Seviyesi Sınıflandırma
+        # 4. Başlık: Güvenilirlik Ağırlıklı Görüntü Seviyesi Sınıflandırma (cls_head)
         prob_4 = torch.sigmoid(mask_logits_4)
         conf_4 = torch.sigmoid(conf_logits_4)
         edge_4 = torch.sigmoid(edge_logits_4)
@@ -516,9 +554,11 @@ class ForensiVisionV2Net(nn.Module):
             dim=1,
         )
 
+        # Küresel güvenilirlik ağırlıklı öznitelik havuzlaması ve 6 anomali istatistiğiyle karar üretimi
         global_feat = (fused * conf_4).sum(dim=(2, 3)) / (conf_4.sum(dim=(2, 3)) + 1e-6)
         cls_logits = self.cls_head(torch.cat([global_feat, anom_stats], dim=1))
 
+        # 1/4 ölçekli haritaları girdi görüntü boyutuna (orig_h, orig_w) geri ölçekle
         mask_logits = F.interpolate(mask_logits_4, size=(orig_h, orig_w), mode="bilinear", align_corners=False)
         conf_logits = F.interpolate(conf_logits_4, size=(orig_h, orig_w), mode="bilinear", align_corners=False)
         edge_logits = F.interpolate(edge_logits_4, size=(orig_h, orig_w), mode="bilinear", align_corners=False)

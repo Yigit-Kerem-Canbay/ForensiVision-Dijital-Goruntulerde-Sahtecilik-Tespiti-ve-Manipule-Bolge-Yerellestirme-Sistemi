@@ -50,6 +50,7 @@ C_ROSE = "#e11d48"
 
 
 def _load_json(rel_path: str) -> dict[str, Any]:
+    """Proje köküne göre göreli yoldaki JSON rapor dosyasını güvenli biçimde okur."""
     p = ROOT / rel_path
     if not p.exists():
         return {}
@@ -60,6 +61,7 @@ def _load_json(rel_path: str) -> dict[str, Any]:
 
 
 def fig1_dataset_and_training_growth() -> None:
+    """Şekil 1: V1'den V5'e veri seti büyümesini ve V5 kaynak dağılımını çizer."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.2), gridspec_kw={"width_ratios": [1.15, 1.0]})
 
     versions = ["V1\n(Klasik)", "V2 Pilot\n(İlk DL)", "V2 Ana\n(Geniş)", "V3 / V4\n(Tam Set)", "V5\n(Nihai)"]
@@ -143,6 +145,7 @@ def fig1_dataset_and_training_growth() -> None:
 
 
 def fig2_real_world_phone_evolution() -> None:
+    """Şekil 2: 270 gerçek telefon fotoğrafında V4 -> V5 ROC-AUC ve IoU gelişimini görselleştirir."""
     ablation = _load_json("data/output/real_world_pyramid_ablation_v4.json")
     v5_phone = _load_json("data/output/real_world_6pass_v5_report.json")
 
@@ -261,6 +264,7 @@ def fig2_real_world_phone_evolution() -> None:
 
 
 def fig3_zero_shot_and_unseen_leap() -> None:
+    """Şekil 3: Görülmemiş test ve saf zero-shot veri setlerinde V4 -> V5 AUC sıçramasını gösterir."""
     datasets = [
         "Columbia\n(Saf Zero-Shot)",
         "IMD2020_TEST\n(Modern PS)",
@@ -317,6 +321,7 @@ def fig3_zero_shot_and_unseen_leap() -> None:
 
 
 def fig4_channel_robustness_v5() -> None:
+    """Şekil 4: V5 modelinin 6 farklı sıkıştırma ve sosyal medya kanalındaki dayanıklılığını çizer."""
     channels = [
         "Kayıpsız PNG",
         "JPEG Q90",
@@ -376,6 +381,7 @@ def fig4_channel_robustness_v5() -> None:
 
 
 def fig5_ablation_and_3tier_calibration() -> None:
+    """Şekil 5: Çok-ölçekli tarama ablasyon sonuçlarını ve 3 çözünürlük kademeli eşik kalibrasyonunu gösterir."""
     ablation = _load_json("data/output/real_world_pyramid_ablation_v4.json")
     s_map = ablation.get("strategies", {})
 
@@ -464,6 +470,7 @@ def fig5_ablation_and_3tier_calibration() -> None:
 
 
 def main() -> None:
+    """V1 -> V5 gelişim raporunun tüm 5 yüksek çözünürlüklü PNG grafiğini üretir."""
     fig1_dataset_and_training_growth()
     fig2_real_world_phone_evolution()
     fig3_zero_shot_and_unseen_leap()

@@ -13,6 +13,8 @@ from pathlib import Path
 
 
 def create_kaggle_notebook():
+    """V1 Kaggle eğitim ve değerlendirme notebook'unu (.ipynb) hücre yapısıyla oluşturur ve diske yazar."""
+    # Notebook hücre listesini (Markdown açıklamalar + Python kod hücreleri) kurgulama
     nb = {
         "cells": [
             {
@@ -639,6 +641,7 @@ def create_kaggle_notebook():
         "nbformat_minor": 4
     }
 
+    # Oluşturulan notebook JSON yapısını hedef dizine kaydet
     out_file = Path("notebooks/forensivision_kaggle_training.ipynb")
     out_file.parent.mkdir(parents=True, exist_ok=True)
     with open(out_file, "w", encoding="utf-8") as f:

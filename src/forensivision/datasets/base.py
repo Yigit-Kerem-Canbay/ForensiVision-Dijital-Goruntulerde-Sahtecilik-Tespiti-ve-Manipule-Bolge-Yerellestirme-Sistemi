@@ -89,6 +89,7 @@ class BaseDataset(ABC):
     """Tüm adli veri seti okuyucuları için ortak soyut temel sınıf."""
 
     def __init__(self, root_dir: str | Path, name: str, task_type: str) -> None:
+        """Veri seti okuyucusunu kök dizin, ad ve görev türü ile başlatır."""
         self.root_dir = Path(root_dir)
         self.name = name
         self.task_type = task_type
@@ -109,9 +110,11 @@ class BaseDataset(ABC):
         return self._samples
 
     def __len__(self) -> int:
+        """Veri setindeki toplam örnek sayısını döndürür."""
         return len(self.samples)
 
     def __getitem__(self, idx: int) -> DatasetSample:
+        """İndeks numarasına göre ilgili örneği döndürür."""
         return self.samples[idx]
 
     def get_sample(self, sample_id: str) -> DatasetSample:

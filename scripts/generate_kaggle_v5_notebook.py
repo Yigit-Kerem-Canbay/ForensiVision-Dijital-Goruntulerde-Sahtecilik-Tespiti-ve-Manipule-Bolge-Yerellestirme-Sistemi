@@ -1391,12 +1391,14 @@ print(f'\\n💾 ForensiVision V5 Raporu kaydedildi: {cal_json_path}', flush=True
 
 
 def build_v5_notebook_file(out_path: str | Path = "notebooks/forensivision_v5_kaggle_training.ipynb") -> Path:
+    """Hücre bloklarını ve V4/V5 model kaynağını birleştirerek V5 Kaggle eğitim notebook'unu (.ipynb) üretir."""
     import sys
     if str(Path(__file__).resolve().parent) not in sys.path:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
     cell_5_full = _read_model_and_v4_loss_source()
 
     def make_cell(cell_type: str, src: str) -> dict:
+        """Metni belirtilen türde ('code' veya 'markdown') Jupyter hücresine dönüştürür."""
         lines = [line + "\n" for line in src.strip().splitlines()]
         if lines:
             lines[-1] = lines[-1].rstrip("\n")

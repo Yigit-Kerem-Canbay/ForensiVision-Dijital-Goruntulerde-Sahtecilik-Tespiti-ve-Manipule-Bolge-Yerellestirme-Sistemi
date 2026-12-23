@@ -1,16 +1,16 @@
 """
-Unit tests for the ForensiVision dataset ingestion and evaluation pipeline.
+ForensiVision Veri Seti Yükleme ve Değerlendirme Hattı Birim Testleri.
 
-Covers:
-- DatasetSample dataclass and properties
-- BaseDataset load_image, load_mask, and mask dimension validation
-- CoMoFoD file parsing, variant mapping, and group-id handling
-- Columbia file parsing and ground-truth pairing
-- Manifest generation and serialization (CSV & JSON)
-- Group-based leakage prevention
-- evaluate_dataset end-to-end execution on mock fixtures
-- Authentic sample separation (preventing artificial metric inflation)
-- Resilient failure recovery (exceptions don't crash whole runs)
+Kapsam:
+- DatasetSample veri sınıfı ve temel özellikleri
+- BaseDataset load_image, load_mask ve maske boyut doğrulaması
+- CoMoFoD dosya ayrıştırma, varyant eşleme ve group_id yönetimi
+- Columbia dosya ayrıştırma ve gerçek maske (ground truth) eşleştirmesi
+- Manifest üretimi ve serileştirme (CSV ve JSON)
+- Grup tabanlı veri sızıntısı (data leakage) önleme
+- Sahte veri setleri üzerinde uçtan uca evaluate_dataset çalıştırması
+- Orijinal örneklerin ayrıştırılması (metrik şişmesinin önlenmesi)
+- Bireysel örnek hatalarında dayanıklı hata kurtarma
 """
 
 from __future__ import annotations
@@ -38,40 +38,40 @@ from scripts.evaluate_dataset import run_evaluation
 
 @pytest.fixture
 def mock_comofod_dir(tmp_path: Path) -> Path:
-    """Creates a miniature mock CoMoFoD dataset hierarchy with real PNG images."""
+    """Gerçek PNG görselleri içeren minyatür bir sahte CoMoFoD veri seti dizin hiyerarşisi oluşturur."""
     data_dir = tmp_path / "comofod_raw"
     data_dir.mkdir(parents=True, exist_ok=True)
 
     h, w = 120, 160
 
-    # Base image 001: Original, Forged, Binary mask, Color mask, Attack variant JC1
+    # Temel görsel 001: Orijinal, Sahte, İkili maske, Renkli maske, Saldırı varyantı JC1
     img_orig = np.full((h, w, 3), 180, dtype=np.uint8)
     img_forged = img_orig.copy()
-    # Create distinct patches for copy-move
+    # Copy-move için belirgin kaynak ve hedef yamalar oluştur
     img_forged[20:50, 20:50] = 50
     img_forged[20:50, 90:120] = 50
 
-    # Binary mask: both regions marked with 255
+    # İkili maske: her iki bölge 255 ile işaretlenir
     mask_bin = np.zeros((h, w), dtype=np.uint8)
     mask_bin[20:50, 20:50] = 255
     mask_bin[20:50, 90:120] = 255
 
-    # Color mask (source=green, target=red in BGR)
+    # Renkli maske (BGR uzayında kaynak=yeşil, hedef=kırmızı)
     mask_col = np.zeros((h, w, 3), dtype=np.uint8)
     mask_col[20:50, 20:50] = [0, 255, 0]
     mask_col[20:50, 90:120] = [0, 0, 255]
 
-    # Attack variant (e.g., JPEG compression)
+    # Saldırı varyantı (ör. JPEG sıkıştırma)
     img_jc = img_forged.copy()
 
-    # Save 001 files
+    # 001 sahne dosyalarını diske yaz
     cv2.imwrite(str(data_dir / "001_O.png"), img_orig)
     cv2.imwrite(str(data_dir / "001_F.png"), img_forged)
     cv2.imwrite(str(data_dir / "001_B.png"), mask_bin)
     cv2.imwrite(str(data_dir / "001_M.png"), mask_col)
     cv2.imwrite(str(data_dir / "001_F_JC1.png"), img_jc)
 
-    # Base image 002: Original, Forged, Binary mask
+    # Temel görsel 002: Orijinal, Sahte, İkili maske
     img2_orig = np.full((h, w, 3), 210, dtype=np.uint8)
     img2_forged = img2_orig.copy()
     img2_forged[10:30, 10:30] = 20
@@ -89,22 +89,22 @@ def mock_comofod_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def mock_columbia_dir(tmp_path: Path) -> Path:
-    """Creates a miniature mock Columbia dataset directory with spliced and authentic images."""
+    """Splicing ve orijinal görselleri içeren minyatür bir sahte Columbia veri seti dizini oluşturur."""
     data_dir = tmp_path / "columbia_raw"
     data_dir.mkdir(parents=True, exist_ok=True)
 
     h, w = 100, 140
 
-    # Authentic image (e.g. canong3_01_sub_01.tif)
+    # Orijinal görsel (ör. canong3_01_sub_01.tif)
     auth_img = np.full((h, w, 3), 150, dtype=np.uint8)
     cv2.imwrite(str(data_dir / "canong3_01_auth_01.tif"), auth_img)
 
-    # Spliced image + ground truth edge mask
+    # Splicing uygulanmış görsel ve kenar/bölge maskesi
     spliced_img = np.full((h, w, 3), 120, dtype=np.uint8)
     spliced_img[30:70, 30:70] = 240
     cv2.imwrite(str(data_dir / "canong3_01_sp_01.tif"), spliced_img)
 
-    # Mask
+    # Gerçek maske
     edge_mask = np.zeros((h, w), dtype=np.uint8)
     edge_mask[30:70, 30:70] = 255
     cv2.imwrite(str(data_dir / "canong3_01_01_edg.tif"), edge_mask)
@@ -113,12 +113,12 @@ def mock_columbia_dir(tmp_path: Path) -> Path:
 
 
 # =========================================================================
-# Base Dataset & Loading Tests
+# Temel Veri Seti ve Yükleme Testleri
 # =========================================================================
 
 
 def test_dataset_sample_properties(tmp_path: Path):
-    """Verifies DatasetSample dataclass properties, dictionary conversion, and authentic checks."""
+    """DatasetSample veri sınıfı özelliklerini, sözlük dönüşümünü ve orijinallik kontrollerini doğrular."""
     dummy_img = tmp_path / "image.png"
     dummy_mask = tmp_path / "mask.png"
     dummy_img.touch()
@@ -140,7 +140,7 @@ def test_dataset_sample_properties(tmp_path: Path):
     assert d["group_id"] == "group_1"
     assert d["image_path"] == str(dummy_img)
 
-    # Authentic sample
+    # Orijinal (authentic) örnek kontrolü
     auth_sample = DatasetSample(
         sample_id="test_auth",
         task_type="copy_move",
@@ -151,7 +151,7 @@ def test_dataset_sample_properties(tmp_path: Path):
 
 
 def test_load_image_and_mask(mock_comofod_dir: Path):
-    """Verifies loading image and binary mask through BaseDataset methods."""
+    """BaseDataset metotları üzerinden görüntü ve ikili maske yüklemesini doğrular."""
     ds = CoMoFoDDataset(mock_comofod_dir)
     assert len(ds) > 0
 
@@ -167,33 +167,33 @@ def test_load_image_and_mask(mock_comofod_dir: Path):
 
 
 def test_mask_dimension_mismatch_raises_error(mock_comofod_dir: Path):
-    """Verifies that dimension mismatch raises ValueError instead of silent corruption."""
+    """Maske boyut uyuşmazlığının sessiz bozulma yerine ValueError fırlattığını doğrular."""
     ds = CoMoFoDDataset(mock_comofod_dir)
-    # Find forged sample
+    # Manipüle edilmiş bir örnek seç
     forged = next(s for s in ds.samples if not s.is_authentic())
 
-    # Pass an incorrect target_shape
+    # Hatalı target_shape vererek istisnayı tetikle
     with pytest.raises(ValueError, match="Uyuşmazlık|uyuşmuyor"):
         ds.load_mask(forged, target_shape=(999, 999))
 
 
 # =========================================================================
-# CoMoFoD Dataset Parser Tests
+# CoMoFoD Veri Seti Ayrıştırıcı Testleri
 # =========================================================================
 
 
 def test_comofod_parsing(mock_comofod_dir: Path):
-    """Verifies CoMoFoD file discovery, variant classification, and mask pairing."""
+    """CoMoFoD dosya keşfini, varyant sınıflandırmasını ve maske eşleştirmesini doğrular."""
     ds = CoMoFoDDataset(mock_comofod_dir)
     samples = ds.samples
 
-    # We expect:
-    # 001: 001_F (clean copy-move), 001_F_JC1 (jpeg attack), 001_O (authentic)
-    # 002: 002_F (clean copy-move), 002_O (authentic)
-    # Total = 5 samples
+    # Beklenen:
+    # 001: 001_F (temiz copy-move), 001_F_JC1 (jpeg saldırısı), 001_O (orijinal)
+    # 002: 002_F (temiz copy-move), 002_O (orijinal)
+    # Toplam = 5 örnek
     assert len(samples) == 5
 
-    # Check 001_F clean
+    # 001_F temiz örneğini kontrol et
     f1 = next(s for s in samples if s.sample_id == "001_F")
     assert f1.task_type == "copy_move"
     assert f1.group_id == "001"
@@ -202,13 +202,13 @@ def test_comofod_parsing(mock_comofod_dir: Path):
     assert f1.mask_path is not None
     assert f1.mask_path.name == "001_B.png"
 
-    # Check 001_F_JC1 attack
+    # 001_F_JC1 saldırı örneğini kontrol et
     f1_jc = next(s for s in samples if s.sample_id == "001_F_JC1")
     assert "jpeg_compression" in f1_jc.variant
     assert f1_jc.group_id == "001"
     assert f1_jc.mask_path.name == "001_B.png"
 
-    # Check authentic sample
+    # Orijinal örneği kontrol et
     o1 = next(s for s in samples if s.sample_id == "001_O")
     assert o1.is_authentic()
     assert o1.mask_path is None
@@ -216,29 +216,29 @@ def test_comofod_parsing(mock_comofod_dir: Path):
 
 
 def test_comofod_groups_prevent_data_leakage(mock_comofod_dir: Path):
-    """Verifies that all variants sharing the same base ID are grouped under identical group_id."""
+    """Aynı temel kimliği paylaşan tüm varyantların ortak group_id altında toplandığını doğrular."""
     ds = CoMoFoDDataset(mock_comofod_dir)
     groups = ds.get_groups()
 
     assert "001" in groups
     assert "002" in groups
-    # Group 001 contains 3 items (_F, _F_JC1, _O)
+    # 001 grubu 3 öğe içerir (_F, _F_JC1, _O)
     assert len(groups["001"]) == 3
-    # Group 002 contains 2 items (_F, _O)
+    # 002 grubu 2 öğe içerir (_F, _O)
     assert len(groups["002"]) == 2
 
 
 # =========================================================================
-# Columbia Dataset Parser Tests
+# Columbia Veri Seti Ayrıştırıcı Testleri
 # =========================================================================
 
 
 def test_columbia_parsing(mock_columbia_dir: Path):
-    """Verifies Columbia file pairing for spliced images, masks, and authentic images."""
+    """Columbia veri setinde splicing görselleri, maskeleri ve orijinal görsellerin eşleşmesini doğrular."""
     ds = ColumbiaDataset(mock_columbia_dir)
     samples = ds.samples
 
-    # 1 spliced, 1 authentic
+    # 1 splicing, 1 orijinal
     assert len(samples) == 2
 
     spliced = next(s for s in samples if not s.is_authentic())
@@ -252,12 +252,12 @@ def test_columbia_parsing(mock_columbia_dir: Path):
 
 
 # =========================================================================
-# Manifest Generation & Serialization Tests
+# Manifest Oluşturma ve Serileştirme Testleri
 # =========================================================================
 
 
 def test_manifest_build_and_save(mock_comofod_dir: Path, tmp_path: Path):
-    """Verifies building and writing a manifest to both JSON and CSV files."""
+    """Manifest oluşturma ve JSON ile CSV dosyalarına yazma/okuma akışını doğrular."""
     ds = CoMoFoDDataset(mock_comofod_dir)
 
     manifest = build_manifest(ds)
@@ -270,12 +270,12 @@ def test_manifest_build_and_save(mock_comofod_dir: Path, tmp_path: Path):
     assert json_path.exists()
     assert csv_path.exists()
 
-    # Load back and verify JSON
+    # JSON dosyasını geri yükle ve doğrula
     loaded = load_manifest(json_path)
     assert loaded["dataset_name"] == "CoMoFoD"
     assert loaded["total_samples"] == len(ds)
 
-    # Verify CSV format
+    # CSV biçimini doğrula
     with open(csv_path, "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
@@ -285,18 +285,18 @@ def test_manifest_build_and_save(mock_comofod_dir: Path, tmp_path: Path):
 
 
 # =========================================================================
-# Evaluation Pipeline & End-to-End Experiment Tests
+# Değerlendirme Hattı ve Uçtan Uca Deney Testleri
 # =========================================================================
 
 
 def test_run_evaluation_on_mock_comofod(mock_comofod_dir: Path, tmp_path: Path):
     """
-    Runs evaluate_dataset on the mock CoMoFoD dataset.
-    Verifies:
-    1. CSV, JSON, MD and examples outputs are generated.
-    2. Macro and micro metrics are accurately computed.
-    3. Authentic clean images do NOT pollute manipulated macro IoU/F1.
-    4. SIFT/RANSAC detector executes smoothly on samples.
+    Sahte CoMoFoD veri seti üzerinde evaluate_dataset akışını çalıştırır.
+    Doğrular:
+    1. CSV, JSON, MD ve örnek görsel çıktılarının üretildiği.
+    2. Makro ve mikro metriklerin doğru hesaplandığı.
+    3. Orijinal temiz görsellerin manipüle makro IoU/F1 skorlarını yapay olarak yükseltmediği.
+    4. SIFT/RANSAC dedektörünün örnekler üzerinde sorunsuz çalıştığı.
     """
     output_dir = tmp_path / "exp_comofod_run"
 
@@ -316,20 +316,20 @@ def test_run_evaluation_on_mock_comofod(mock_comofod_dir: Path, tmp_path: Path):
     assert summary["successful_samples"] > 0
     assert summary["failed_samples"] == 0
 
-    # Verify output files exist
+    # Çıktı dosyalarının oluşturulduğunu doğrula
     assert (output_dir / "metrics.csv").exists()
     assert (output_dir / "summary.json").exists()
     assert (output_dir / "report.md").exists()
     assert (output_dir / "failures.csv").exists()
 
-    # Verify macro and micro metrics are present
+    # Makro ve mikro metriklerin mevcut olduğunu doğrula
     macro = summary["macro_metrics"]
     micro = summary["micro_metrics"]
     assert "iou" in macro
     assert "f1_score" in macro
     assert "iou" in micro
 
-    # Verify authentic analysis separation
+    # Orijinal örnek analizinin ayrı tutulduğunu doğrula
     auth = summary["authentic_analysis"]
     assert auth["total_authentic"] == 2  # 001_O and 002_O
     assert "false_alarm_rate" in auth
@@ -337,7 +337,7 @@ def test_run_evaluation_on_mock_comofod(mock_comofod_dir: Path, tmp_path: Path):
 
 
 def test_run_evaluation_on_missing_dataset_directory(tmp_path: Path):
-    """Verifies that running evaluation on an empty or non-existent path handles gracefully."""
+    """Boş veya var olmayan bir dizinde değerlendirme çalıştırıldığında hatasız durum raporu üretildiğini doğrular."""
     empty_dir = tmp_path / "does_not_exist"
     output_dir = tmp_path / "exp_empty"
 
@@ -354,10 +354,10 @@ def test_run_evaluation_on_missing_dataset_directory(tmp_path: Path):
 
 def test_run_evaluation_handles_individual_sample_failure(mock_comofod_dir: Path, tmp_path: Path):
     """
-    Verifies that if one corrupted sample raises an exception,
-    the pipeline logs it to failures.csv and continues processing remaining samples.
+    Bozuk bir örneğin istisna fırlatması durumunda hattın bu hatayı failures.csv
+    dosyasına kaydedip kalan örnekleri işlemeye devam ettiğini doğrular.
     """
-    # Create a corrupt image file
+    # Bozuk bir görsel ve maske dosyası oluştur
     corrupt_file = mock_comofod_dir / "003_F.png"
     corrupt_file.write_text("corrupted non-image content")
     mask_file = mock_comofod_dir / "003_B.png"
@@ -375,11 +375,11 @@ def test_run_evaluation_handles_individual_sample_failure(mock_comofod_dir: Path
     )
 
     assert summary["status"] == "COMPLETED"
-    # Should have 1 failure recorded
+    # En az 1 başarısız ve 1 başarılı örnek kaydedilmelidir
     assert summary["failed_samples"] >= 1
     assert summary["successful_samples"] >= 1
 
-    # Check failures.csv has recorded the error
+    # failures.csv dosyasının hatayı kaydettiğini doğrula
     with open(output_dir / "failures.csv", "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         failures = list(reader)
@@ -388,19 +388,19 @@ def test_run_evaluation_handles_individual_sample_failure(mock_comofod_dir: Path
 
 
 # =========================================================================
-# CoMoFoD Regression Tests (Mask vs BC Images & Authentic Matching)
+# CoMoFoD Regresyon Testleri (Maske vs BC Görselleri ve Orijinal Eşleştirme)
 # =========================================================================
 
 
 def test_comofod_mask_distinction_and_bc_images(tmp_path: Path):
     """
-    Regression test verifying:
-    1. 001_B.png is recognized as binary mask (not image sample).
-    2. 001_M.png is recognized as color mask (not image sample).
-    3. 001_F_BC1.png is recognized as an image sample, NOT a mask.
-    4. 001_F_JC1.jpg correctly pairs with 001_O_JC1.jpg (preserving attack and extension).
-    5. 001_F.png correctly pairs with 001_O.png.
-    6. Missing authentic counterpart is cleanly reported without silent mismatch.
+    Doğrulayan regresyon testi:
+    1. 001_B.png ikili maske olarak tanınır (örnek görsel değildir).
+    2. 001_M.png renkli maske olarak tanınır (örnek görsel değildir).
+    3. 001_F_BC1.png maske değil, görsel örneği olarak tanınır.
+    4. 001_F_JC1.jpg saldırı ve uzantı korunarak 001_O_JC1.jpg ile eşleşir.
+    5. 001_F.png doğru şekilde 001_O.png ile eşleşir.
+    6. Eksik orijinal karşılık sessizce yanlış eşleşmeden temiz şekilde raporlanır.
     """
     data_dir = tmp_path / "comofod_regression"
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -409,32 +409,32 @@ def test_comofod_mask_distinction_and_bc_images(tmp_path: Path):
     dummy_mask = np.zeros((50, 50), dtype=np.uint8)
     dummy_mask[10:20, 10:20] = 255
 
-    # Base images and masks
+    # Temel görseller ve maskeler
     cv2.imwrite(str(data_dir / "001_O.png"), dummy_img)
     cv2.imwrite(str(data_dir / "001_F.png"), dummy_img)
     cv2.imwrite(str(data_dir / "001_B.png"), dummy_mask)
     cv2.imwrite(str(data_dir / "001_M.png"), dummy_img)
 
-    # Brightness change (BC) images (the ones previously affected by '_B' substring bug)
+    # Parlaklık değişimi (BC) görselleri (önceki '_B' alt dizesi hatasından etkilenenler)
     cv2.imwrite(str(data_dir / "001_F_BC1.png"), dummy_img)
     cv2.imwrite(str(data_dir / "001_O_BC1.png"), dummy_img)
 
-    # JPEG compression attack (with corresponding JPG authentic)
+    # JPEG sıkıştırma saldırısı (karşılık gelen JPG orijinali ile)
     cv2.imwrite(str(data_dir / "001_F_JC1.jpg"), dummy_img)
     cv2.imwrite(str(data_dir / "001_O_JC1.jpg"), dummy_img)
 
-    # Attack variant WITHOUT authentic counterpart (to test missing auth handling)
+    # Orijinal karşılığı OLMAYAN saldırı varyantı (eksik eşleşme yönetimini test etmek için)
     cv2.imwrite(str(data_dir / "001_F_CA1.png"), dummy_img)
 
     ds = CoMoFoDDataset(data_dir)
     samples = ds.samples
     sample_ids = [s.sample_id for s in samples]
 
-    # 1 & 2: Masks must NOT be in samples
+    # 1 ve 2: Maskeler örnek listesinde yer almamalıdır
     assert "001_B" not in sample_ids
     assert "001_M" not in sample_ids
 
-    # 3: BC image must be recognized as an image sample
+    # 3: BC görseli bir görsel örneği olarak tanınmalıdır
     assert "001_F_BC1" in sample_ids
     assert "001_O_BC1" in sample_ids
     bc_forged = next(s for s in samples if s.sample_id == "001_F_BC1")
@@ -446,17 +446,17 @@ def test_comofod_mask_distinction_and_bc_images(tmp_path: Path):
     assert bc_forged.authentic_path is not None
     assert bc_forged.authentic_path.name == "001_O_BC1.png"
 
-    # 4: JPEG transformation authentic pairing
+    # 4: JPEG dönüşümü orijinal eşleşmesi
     jc_forged = next(s for s in samples if s.sample_id == "001_F_JC1")
     assert jc_forged.authentic_path is not None
     assert jc_forged.authentic_path.name == "001_O_JC1.jpg"
 
-    # 5: Clean forged and original pairing
+    # 5: Temiz sahte ve orijinal eşleşmesi
     f_clean = next(s for s in samples if s.sample_id == "001_F")
     assert f_clean.authentic_path is not None
     assert f_clean.authentic_path.name == "001_O.png"
 
-    # 6: Missing authentic counterpart cleanly reported in metadata
+    # 6: Eksik orijinal karşılığın meta veride temiz raporlanması
     ca_forged = next(s for s in samples if s.sample_id == "001_F_CA1")
     assert ca_forged.authentic_path is None
     assert ca_forged.metadata.get("authentic_pair_missing") is True
@@ -465,10 +465,10 @@ def test_comofod_mask_distinction_and_bc_images(tmp_path: Path):
 
 def test_comofod_real_dataset_integrity():
     """
-    Validates complete dataset counts if data/raw/comofod is present:
-    - Exactly 10,000 image samples (5,000 authentic, 5,000 forged).
-    - Exactly 25 variants with 400 images each.
-    - Zero masks counted as samples.
+    Disk üzerinde data/raw/comofod mevcutsa tam veri seti sayılarını doğrular:
+    - Tam olarak 10.000 görsel örneği (5.000 orijinal, 5.000 sahte).
+    - Her birinde 400 görsel bulunan 25 varyant.
+    - Örnek olarak sayılan sıfır maske.
     """
     real_dir = Path("data/raw/comofod")
     if not real_dir.is_dir() or not (real_dir / "001_F.png").exists():
@@ -484,14 +484,14 @@ def test_comofod_real_dataset_integrity():
     assert auth_count == 5000
     assert forged_count == 5000
 
-    # Ensure no mask ended up as a sample
+    # Hiçbir maskenin örnek olarak eklenmediğinden emin ol
     for s in samples:
         assert not s.sample_id.endswith("_B")
         assert not s.sample_id.endswith("_M")
 
 
 def test_run_evaluation_group_sampling(mock_comofod_dir: Path, tmp_path: Path):
-    """Verifies run_evaluation with group-based sampling and variant filtering."""
+    """Grup tabanlı örnekleme ve varyant filtreleme ile run_evaluation davranışını doğrular."""
     output_dir = tmp_path / "exp_group_sampling"
 
     summary = run_evaluation(
@@ -507,7 +507,7 @@ def test_run_evaluation_group_sampling(mock_comofod_dir: Path, tmp_path: Path):
 
     assert summary["status"] == "COMPLETED"
     assert len(summary["selected_group_ids"]) == 1
-    # 1 group selected means 1 forged clean and 1 authentic clean = 2 samples
+    # 1 grup seçimi, 1 temiz sahte ve 1 temiz orijinal = 2 örnek anlamına gelir
     assert summary["total_evaluated_samples"] == 2
     assert summary["manipulated_samples_count"] == 1
     assert summary["authentic_samples_count"] == 1
@@ -516,11 +516,11 @@ def test_run_evaluation_group_sampling(mock_comofod_dir: Path, tmp_path: Path):
 
 def test_run_evaluation_timing_measurements(mock_comofod_dir: Path, tmp_path: Path):
     """
-    Verifies that run_evaluation measures fine-grained timings:
+    run_evaluation fonksiyonunun ince taneli süre ölçümlerini kaydettiğini doğrular:
     - image_load_ms, detector_wall_ms, detector_cpu_ms, mask_load_ms, sample_wall_ms
-    - Backward-compatible time_ms matches sample_wall_ms
-    - timing_analysis dictionary exists in summary with correct keys
-    - report.md includes structured timing breakdown
+    - Geriye dönük uyumlu time_ms alanı sample_wall_ms ile eşleşir
+    - summary içinde timing_analysis sözlüğü doğru anahtarlarla yer alır
+    - report.md yapılandırılmış süre dökümünü içerir
     """
     import csv
     from scripts.evaluate_dataset import _format_duration
@@ -538,7 +538,7 @@ def test_run_evaluation_timing_measurements(mock_comofod_dir: Path, tmp_path: Pa
 
     assert summary["status"] == "COMPLETED"
 
-    # 1. Verify metrics.csv contains explicit timing columns
+    # 1. metrics.csv dosyasının açık süre sütunlarını içerdiğini doğrula
     csv_path = output_dir / "metrics.csv"
     assert csv_path.exists()
     with open(csv_path, "r", encoding="utf-8") as f:
@@ -570,10 +570,10 @@ def test_run_evaluation_timing_measurements(mock_comofod_dir: Path, tmp_path: Pa
         assert det_cpu >= 0.0
         assert img_load >= 0.0
         assert mask_load >= 0.0
-        # Backward-compatible time_ms must match sample_wall_ms
+        # Geriye dönük uyumlu time_ms alanı sample_wall_ms ile eşleşmelidir
         assert abs(time_legacy - sample_wall) < 1e-4
 
-    # 2. Verify summary.json timing_analysis
+    # 2. summary.json timing_analysis alanını doğrula
     assert "timing_analysis" in summary
     t_analysis = summary["timing_analysis"]
     for key in [
@@ -588,12 +588,12 @@ def test_run_evaluation_timing_measurements(mock_comofod_dir: Path, tmp_path: Pa
         assert key in t_analysis, f"Key '{key}' must be in timing_analysis"
         assert t_analysis[key] >= 0.0
 
-    # Backward compatibility fields in root summary
+    # Kök özet içindeki geriye dönük uyumluluk alanları
     assert "total_time_seconds" in summary
     assert "average_time_per_sample_ms" in summary
     assert summary["total_time_seconds"] == t_analysis["total_wall_time_seconds"]
 
-    # 3. Verify report.md contains structured timing breakdown
+    # 3. report.md dosyasının yapılandırılmış süre dökümünü içerdiğini doğrula
     report_path = output_dir / "report.md"
     assert report_path.exists()
     report_text = report_path.read_text(encoding="utf-8")
@@ -601,7 +601,7 @@ def test_run_evaluation_timing_measurements(mock_comofod_dir: Path, tmp_path: Pa
     assert "Dedektör Ortalama Duvar Süresi" in report_text
     assert "Dedektör Ortalama Süreç CPU Süresi" in report_text
 
-    # 4. Verify _format_duration helper
+    # 4. _format_duration yardımcı fonksiyonunu doğrula
     assert _format_duration(150.0) == "150.0 ms"
     assert "sn" in _format_duration(1296.7)
     assert "1.30 sn" in _format_duration(1296.7)
@@ -726,12 +726,12 @@ def test_run_evaluation_supports_spatial_cluster_guard_configuration(mock_comofo
 
 def test_run_evaluation_supports_group_ids_file_selection(mock_comofod_dir: Path, tmp_path: Path):
     """
-    Verifies that run_evaluation correctly restricts evaluation to scenes
-    specified in a group_ids_file, recording the selection in summary.json and report.md.
+    run_evaluation fonksiyonunun değerlendirmeyi group_ids_file içinde belirtilen
+    sahnelerle sınırlandırdığını ve seçimi summary.json ile report.md içine kaydettiğini doğrular.
     """
     out_dir = tmp_path / "exp_group_ids_file_test"
     target_groups_file = tmp_path / "target_scenes.txt"
-    # Write scene '001' only to the target file
+    # Hedef dosyaya yalnızca '001' sahnesini yaz
     target_groups_file.write_text("001\n# Comment line\n\n", encoding="utf-8")
 
     summary = run_evaluation(
@@ -745,22 +745,22 @@ def test_run_evaluation_supports_group_ids_file_selection(mock_comofod_dir: Path
         group_ids_file=target_groups_file,
     )
 
-    # Only scene '001' should be selected
+    # Yalnızca '001' sahnesi seçilmelidir
     assert summary["selected_group_ids"] == ["001"]
     assert summary["group_ids_file"] == str(target_groups_file)
     assert summary["total_evaluated_samples"] > 0
-    # Every evaluated sample must belong to group '001'
+    # Değerlendirilen her örnek '001' grubuna ait olmalıdır
     for s_id in [r["sample_id"] for r in csv.DictReader(open(out_dir / "metrics.csv", encoding="utf-8"))]:
         assert s_id.startswith("001")
 
-    # Verify report.md includes group_ids_file reference
+    # report.md dosyasının group_ids_file referansını içerdiğini doğrula
     report_text = (out_dir / "report.md").read_text(encoding="utf-8")
     assert "group_ids_file" in report_text
     assert "target_scenes.txt" in report_text
 
 
 def test_defacto_parsing_and_masks(tmp_path: Path) -> None:
-    """Verifies that DefactoDataset correctly parses directory structures, stems, and loads separate masks."""
+    """DefactoDataset sınıfının dizin yapılarını, dosya köklerini ve ayrı maske modlarını doğru ayrıştırdığını doğrular."""
     root = tmp_path / "defacto_mock"
     img_dir = root / "copymove_img" / "img"
     donor_dir = root / "copymove_annotations" / "donor_mask"
@@ -771,14 +771,14 @@ def test_defacto_parsing_and_masks(tmp_path: Path) -> None:
         d.mkdir(parents=True, exist_ok=True)
 
     h, w = 100, 150
-    # Create sample 0_000000000071
+    # 0_000000000071 örneğini oluştur
     img = np.full((h, w, 3), 120, dtype=np.uint8)
     donor = np.zeros((h, w), dtype=np.uint8)
     donor[10:30, 10:40] = 255
     probe = np.zeros((h, w), dtype=np.uint8)
     probe[50:70, 80:110] = 255
 
-    # Simulate JPEG artifacts around zero for probe mask
+    # Probe maskesi için sıfır civarında JPEG sıkıştırma gürültüsü simüle et
     probe[0:5, 0:5] = 4
 
     stem = "0_000000000071"
@@ -804,30 +804,30 @@ def test_defacto_parsing_and_masks(tmp_path: Path) -> None:
     assert sample.metadata["coco_image_id"] == "000000000071"
     assert sample.metadata["translation"] == "(481,248)"
 
-    # Test image loading
+    # Görüntü yükleme testi
     loaded_img = ds.load_image(sample)
     assert loaded_img.shape == (h, w, 3)
 
-    # Test both mask loading (merging donor and probe, and suppressing JPEG noise)
+    # 'both' maske yükleme testi (donor ve probe birleştirilir, JPEG gürültüsü bastırılır)
     both_mask = ds.load_mask(sample, mask_mode="both")
     assert both_mask.shape == (h, w)
-    # The JPEG noise region [0:5, 0:5] should be 0 because value 4 <= 127
+    # JPEG gürültü bölgesi [0:5, 0:5] değer 4 <= 127 olduğu için 0 olmalıdır
     assert both_mask[2, 2] == 0
-    # Both donor and probe regions should be 255
+    # Hem donor hem de probe bölgeleri 255 olmalıdır
     assert both_mask[20, 20] == 255
     assert both_mask[60, 95] == 255
 
-    # Test target_only mask
+    # target_only maske testi
     tgt_mask = ds.load_mask(sample, mask_mode="target_only")
     assert tgt_mask[60, 95] == 255
     assert tgt_mask[20, 20] == 0
 
-    # Test source_only mask
+    # source_only maske testi
     src_mask = ds.load_mask(sample, mask_mode="source_only")
     assert src_mask[20, 20] == 255
     assert src_mask[60, 95] == 0
 
-    # Test get_sample_metadata
+    # get_sample_metadata testi
     meta = ds.get_sample_metadata(stem)
     assert meta is not None
     assert meta["rotation"] == 0
@@ -835,7 +835,7 @@ def test_defacto_parsing_and_masks(tmp_path: Path) -> None:
 
 
 def test_defacto_unicode_path_handling(tmp_path: Path) -> None:
-    """Verifies that image and mask loading works seamlessly even in paths with Turkish/Unicode characters."""
+    """Türkçe/Unicode karakter içeren dosya yollarında görüntü ve maske yüklemesinin sorunsuz çalıştığını doğrular."""
     turkish_dir = tmp_path / "Sayısal Görünntü İşleme Veri Seti" / "defacto-copymove"
     img_dir = turkish_dir / "copymove_img" / "img"
     donor_dir = turkish_dir / "copymove_annotations" / "donor_mask"
@@ -850,7 +850,7 @@ def test_defacto_unicode_path_handling(tmp_path: Path) -> None:
     probe = np.zeros((80, 80), dtype=np.uint8)
     probe[20:40, 20:40] = 255
 
-    # Use buffer encoding to write to Turkish path
+    # Türkçe karakterli dizin yoluna yazmak için tampon kodlama kullan
     is_success, buf = cv2.imencode(".tif", img)
     assert is_success
     (img_dir / f"{stem}.tif").write_bytes(buf.tobytes())
@@ -873,7 +873,7 @@ def test_defacto_unicode_path_handling(tmp_path: Path) -> None:
 
 
 def test_defacto_real_junction_sample() -> None:
-    """If the real junction at data/raw/defacto/copymove exists, test basic loading on real samples."""
+    """data/raw/defacto/copymove bağlantısı mevcutsa gerçek örnekler üzerinde temel yüklemeyi doğrular."""
     junction_path = Path("data/raw/defacto/copymove")
     if not junction_path.is_dir():
         pytest.skip("DEFACTO junction not present in data/raw/defacto/copymove")

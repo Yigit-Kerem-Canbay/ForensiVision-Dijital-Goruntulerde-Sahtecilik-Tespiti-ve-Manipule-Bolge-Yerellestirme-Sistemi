@@ -23,7 +23,10 @@ import torch.nn as nn
 import torchvision.models as models
 
 class ForensicUNet(nn.Module):
+    """ResNet-34 omurgalı çok görevli (segmentasyon + sınıflandırma) U-Net mimarisi."""
+
     def __init__(self, pretrained=False):
+        """Kodlayıcı, kod çözücü katmanlarını ve segmentasyon/sınıflandırma başlıklarını kurar."""
         super().__init__()
         base = models.resnet34(weights=None)
         self.in_block = nn.Sequential(base.conv1, base.bn1, base.relu)
@@ -59,6 +62,7 @@ class ForensicUNet(nn.Module):
         )
 
     def forward(self, x):
+        """Girdi tensöründen piksel bazlı manipülasyon haritası ve görüntü seviyesi logit döndürür."""
         x0 = self.in_block(x)
         x1 = self.enc1(self.pool(x0))
         x2 = self.enc2(x1)
@@ -78,6 +82,7 @@ class ForensicUNet(nn.Module):
 
 
 def read_image_safe(path: Path):
+    """Görüntüyü bellek tamponu üzerinden okuyarak BGR formatında döndürür."""
     with open(path, "rb") as f:
         buf = f.read()
     arr = np.frombuffer(buf, dtype=np.uint8)
@@ -85,6 +90,7 @@ def read_image_safe(path: Path):
 
 
 def read_mask_safe(path: Path):
+    """Doğruluk maskesini bellek tamponu üzerinden gri tonlamalı olarak okur."""
     with open(path, "rb") as f:
         buf = f.read()
     arr = np.frombuffer(buf, dtype=np.uint8)
@@ -92,6 +98,7 @@ def read_mask_safe(path: Path):
 
 
 def load_model(weights_path: Path):
+    """PyTorch model ağırlıklarını yükler ve çıkarım (eval) moduna alır."""
     model = ForensicUNet(pretrained=False)
     state = torch.load(weights_path, map_location="cpu")
     model.load_state_dict(state)
@@ -100,6 +107,7 @@ def load_model(weights_path: Path):
 
 
 def collect_samples(data_root: Path):
+    """CoMoFoD ve DEFACTO veri setlerinden 200 temiz, 200 Copy-Move ve 200 Splicing örneği toplar."""
     random.seed(42)
 
     # 1. 200 Temiz Görsel (CoMoFoD Orijinalleri)
@@ -149,6 +157,7 @@ def collect_samples(data_root: Path):
 
 
 def run_benchmark():
+    """600 görsel üzerinde saf PyTorch U-Net modelinin tespit ve piksel yerelleştirme başarımını ölçer."""
     print("=" * 70)
     print("🔬 FORENSIVISION 600 GÖRSEL SAF MODEL BENCHMARK TESTİ")
     print("=" * 70)

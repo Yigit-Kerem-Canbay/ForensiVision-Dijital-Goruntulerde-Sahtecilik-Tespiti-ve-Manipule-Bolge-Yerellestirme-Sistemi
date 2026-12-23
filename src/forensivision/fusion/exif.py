@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 from PIL import ExifTags, Image, ImageOps
 
+# EXIF Software alanında aranan bilinen görüntü düzenleme yazılımları
 EDITING_SOFTWARE_KEYWORDS: tuple[str, ...] = (
     "photoshop",
     "gimp",
@@ -65,6 +66,7 @@ def _clean_exif_value(value: Any) -> str | None:
 
 
 def _empty_exif_result() -> dict[str, Any]:
+    """EXIF verisi bulunamadığında veya okunamadığında döndürülen varsayılan boş yapı."""
     return {
         "has_exif": False,
         "camera_make": None,
@@ -93,6 +95,7 @@ def extract_exif_metadata(
         return result
 
     try:
+        # Görseli bayt tamponundan veya dosya yolundan aç
         if image_bytes is not None:
             if not image_bytes:
                 return result
@@ -122,6 +125,7 @@ def extract_exif_metadata(
             except Exception:
                 pass
 
+            # Temel kamera ve tarih alanlarını temizleyerek ayıkla
             camera_make = _clean_exif_value(named.get("Make"))
             camera_model = _clean_exif_value(named.get("Model"))
             software = _clean_exif_value(named.get("Software"))
@@ -130,6 +134,7 @@ def extract_exif_metadata(
             orientation_raw = named.get("Orientation")
             orientation = int(orientation_raw) if isinstance(orientation_raw, int) else None
 
+            # Yazılım bilgisinde düzenleme aracı izi (Photoshop, GIMP vb.) tara
             editing_detected = False
             editing_note = None
             if software:
@@ -141,6 +146,7 @@ def extract_exif_metadata(
                         f"EXIF Software alanında düzenleme yazılımı izi tespit edildi: '{software}'."
                     )
 
+            # Büyük ikili alanları atlayarak en fazla 15 okunabilir etiket özeti oluştur
             raw_summary: dict[str, str] = {}
             for key, val in named.items():
                 if len(raw_summary) >= 15:
@@ -182,6 +188,7 @@ def decode_image_with_exif_orientation(image_bytes: bytes) -> tuple[np.ndarray, 
         raise ValueError("Boş görsel verisi çözülemedi.")
 
     try:
+        # PIL ile EXIF Orientation etiketini uygulayarak görseli doğru yöne çevir ve BGR'ye dönüştür
         with Image.open(io.BytesIO(image_bytes)) as img:
             detected_format = str(img.format or "UNKNOWN").upper()
             transposed = ImageOps.exif_transpose(img)

@@ -10,6 +10,7 @@
 [![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Dataset](https://img.shields.io/badge/Dataset-345K%2B%20Images%20%7C%200%20Leakage-059669)](#5-veri-mühendisliği-ve-sıfır-sahne-sızıntısı)
 [![Benchmark](https://img.shields.io/badge/WhatsApp%20AUC-0.9102-D97706)](#63-6-gerçek-dünya-kanal-dayanıklılığı-24000-değerlendirme)
+[![Tests](https://img.shields.io/badge/Tests-100%20Passed-059669)](#4-testler-ve-üretim-derlemesi)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 ---
@@ -117,6 +118,18 @@ flowchart LR
     H4 --> Score
 ```
 
+![ForensiVision V5 Bütünleşik Mimari Şeması](docs/report_figures/fig06_v5_architecture_diagram.png)
+
+### Üç Paralel Adli Analiz Akışı (İnfografikler)
+
+- **1. Akış — Anlamsal & Bağlamsal Omurga (`SwinV2-Tiny`):** Microsoft tarafından milyonlarca görüntü üzerinde ön-eğitilmiş hiyerarşik Vision Transformer omurgası; Kaydırmalı Pencere Dikkat Mekanizması (*Shifted Window Attention*) ile uzak bölgeler arasındaki ışık, gölge ve perspektif tutarsızlıklarını yakalar.
+- **2. Akış — Adli Fizik (`SRM + Bayar + 8×8 DCT`):** Sabit 30 `SRM` yüksek geçiren filtre, kısıtlı `5×5 Bayar` evrişimi (*merkez = −1, çevre toplamı = +1*) ve `8×8 Ayrık Kosinüs Dönüşümü (DCT)` ile sahne renklerini bastırıp mikroskobik kamera sensör gürültüsü ve JPEG blok uyumsuzluklarını açığa çıkarır.
+- **3. Akış — Görüntü İçi Benzerlik (`2B Öz-Korelasyon`):** Özelliği `32×32` (`1.024`) bölgeye bölerek her bölgenin parmak izini aynı fotoğraftaki diğer tüm bölgelerle kosinüs benzerliğiyle karşılaştırır; yakın komşu dokuyu dışlayıp klonlanmış (`Copy-Move`) alanları işaretler.
+
+![SRM, Bayar ve 8x8 DCT İnfografiği](docs/report_figures/fig03_srm_bayar_dct_infographic.png)
+
+![SwinV2 Transformer ve 2B Öz-Korelasyon İnfografiği](docs/report_figures/fig04_swinv2_selfcorr_infographic.png)
+
 ### 3-Kademeli Çözünürlük Duyarlı Çıkarım Motoru
 Yüksek çözünürlüklü görsellerde 6 örtüşen pencereden `max()` havuzlama yapılması, temiz görsellerin skor dağılımını yukarı kaydırır. Bu nedenle `src/forensivision/fusion/v5_engine.py` içinde her çözünürlük kademesi **9.610 Kaggle karma-kanal görseli + 270 gerçek telefon fotoğrafı** ile ayrı ayrı kalibre edilmiştir:
 
@@ -128,6 +141,8 @@ Yüksek çözünürlüklü görsellerde 6 örtüşen pencereden `max()` havuzlam
 
 > **Önemli Tasarım Notu (7. ROI Tuzağı):** `Global + 4 Köşe + 1 Merkez` (6 geçiş) stratejisi, 7. bir `1:1 Native Zoom ROI` geçişi eklendiğinde temiz doku gürültülerini abartarak ROC-AUC skorunu düşürdüğü (`0.9130` → `0.8942`) için ablasyon testiyle elenmiştir.  
 > **Milimetrik Hizalama Garantisi:** Her letterbox penceresi istisnasız `[c_top : c_top + c_nh, c_left : c_left + c_nw]` ofsetiyle geri çözülür; kare olmayan görsellerde dahi ısı haritası kaymaz.
+
+![3-Kademeli Motor ve 6-Geçişli Hann İnfografiği](docs/report_figures/fig07_3tier_6pass_hann_infographic.png)
 
 ---
 
@@ -149,11 +164,31 @@ Adli bilişim modellerinde en sık yapılan hata olan **aynı sahnenin temiz hal
 
 ![Veri Seti Ölçeklenmesi ve Kaynak Mimarisi](docs/figures/fig1_dataset_and_training_growth.png)
 
+> **Kümülatif Eğitim ve Değerlendirme Ölçeği (V2 → V5 Warm-Start Zinciri):** Kaggle Cloud üzerinde **Çift NVIDIA Tesla T4 GPU** (`AMP FP16` + `DataParallel`, `AdamW`, `Early Stopping` ve `Zero-Regression Gate`) kullanılarak **260.655 tekil eğitim görseli** üzerinde **31 kümülatif epoch** boyunca yaklaşık **1,39 Milyon eğitim gösterimi** gerçekleştirilmiştir. **47.028 tekil doğrulama + kalibrasyon** (`~92.830` değerlendirme) ve **176.872 tekil test görseli** (`~267.173` test değerlendirmesi) dahil edildiğinde toplam **484.555 benzersiz görsel** üzerinde yaklaşık **1,75 Milyon işlem** tamamlanmıştır.
+
+![Veri Kümesi Dağılımı](docs/report_figures/fig01_dataset_split_pie.png)
+
+![Veri Seti Gerçek Örnek Galerisi](docs/report_figures/fig02_dataset_samples_grid.png)
+
+![Eğitim Kaybı ve V5 Doğrulama Eğrileri](docs/report_figures/fig08_training_curves_v4_v5.png)
+
 ---
 
 ## 6. Doğrulanmış Başarım ve Benchmark Sonuçları
 
 Aşağıdaki tüm metrikler **sıfır eğitim sızıntılı**, gerçek kayıtlı benchmark ve kalibrasyon çıktılarıdır.
+
+### Performans Metrikleri Özeti
+
+| Metrik (TR / EN) | Neyi Ölçer? | Projemizdeki Doğrulanmış Değer |
+| :--- | :--- | :--- |
+| **Doğruluk (`Accuracy`)** | Tüm temiz ve kirli fotoğraflar içinde doğru bilinen genel yüzde | **`%89,6`** *(270 gerçek telefon)* / **`%88,2`** *(363 dış Zero-Shot)* |
+| **Özgüllük (`Specificity / TNR`)** | Gerçekten temiz fotoğrafların yüzde kaçına doğru olarak *Temiz* dendiği | **`%94,8`** *(135 temiz telefon)* / **`%93,4`** *(183 temiz Zero-Shot)* |
+| **Duyarlılık (`Recall / TPR`)** | Gerçekten manipüle edilmiş (kirli) fotoğrafların yüzde kaçının yakalandığı | **`%84,4`** *(135 kirli telefon)* / **`%83,3`** *(CASIA v2 Test)* |
+| **Kesinlik (`Precision`)** | Model *Kirli* dediğinde kararının yüzde kaçında haklı çıktığı | **`%94,2`** *(270 gerçek telefon)* / **`%92,6`** *(363 dış Zero-Shot)* |
+| **F1-Skor (`F1-Score`)** | Kesinlik ve Kirli Yakalama arasındaki harmonik denge puanı (`0–1`) | **`0,891`** *(270 gerçek telefon)* / **`0,874`** *(363 dış Zero-Shot)* |
+| **ROC-AUC** | Rastgele 1 temiz + 1 kirli fotoğrafta kirliye daha yüksek şüphe puanı verme ihtimali | **`0,9454`** *(25.447 görsel)* / **`0,9375`** *(270 telefon)* |
+| **IoU & Dice Katsayısı** | Boyanan maske ile gerçek manipülasyon bölgesinin piksel örtüşme oranı | **`0,8824 IoU` / `0,9225 Dice`** *(67 telefon Splicing testi)* |
 
 ### 6.1 270 Gerçek Akıllı Telefon Fotoğrafı (`4080×3060px`)
 *(`135` Temiz + `68` Copy-Move + `67` Splicing — `@%95 Temiz Özgüllüğü`, `th=0.5299`)*
@@ -169,6 +204,8 @@ Aşağıdaki tüm metrikler **sıfır eğitim sızıntılı**, gerçek kayıtlı
 | **Genel Doğruluk / Kesinlik / F1** | — | **`%89.6` / `%94.2` / `0.891`** | — |
 
 ![Gerçek Telefon Fotoğraflarında V4 → V5 İlerlemesi](docs/figures/fig2_real_world_phone_evolution.png)
+
+![270 Gerçek Telefon Karmaşıklık Matrisi ve Kategori Başarısı](docs/report_figures/fig09_confusion_matrix_phone.png)
 
 ### 6.2 Görülmemiş Test ve Saf Zero-Shot Sıçraması (`25.447` Tekil Görsel)
 49.447 değerlendirmelik Kaggle nihai testinde (Bölüm A genel ROC-AUC: **`0.9454`**):
@@ -254,12 +291,14 @@ ForensiVision/
 │       └── types.ts           # TypeScript veri sözleşmeleri
 ├── docs/
 │   ├── v1_to_v5_evolution_report.md  # V1 -> V5 mühendislik raporu
-│   ├── figures/                      # 5 adet 300 DPI yüksek çözünürlüklü grafik
+│   ├── figures/                      # 5 adet 300 DPI V1->V5 karşılaştırma grafiği
+│   ├── report_figures/               # 11 adet 300 DPI mimari, infografik ve analiz görseli
 │   └── screenshots/                  # Canlı web arayüzü vitrin ekran görüntüleri
 ├── notebooks/                 # Kaggle V4/V5 eğitim, mega-benchmark ve kalibrasyon notebook'ları
 ├── scripts/
 │   ├── start_studio.ps1       # Tek komutla backend + frontend başlatıcı
 │   ├── generate_v1_to_v5_report_figures.py
+│   ├── generate_ymh463_report_figures.py
 │   ├── generate_kaggle_v5_notebook.py
 │   ├── generate_kaggle_v5_ultimate_benchmark_notebook.py
 │   ├── generate_kaggle_v5_calibration_notebook.py
@@ -318,16 +357,17 @@ npm run dev
 
 ### 4. Testler ve Üretim Derlemesi
 ```powershell
-# Backend + V5 Motor + V2 Pipeline testleri
-.\.venv\Scripts\pytest tests/test_v5_engine.py tests/test_backend_api.py tests/test_v2_pipeline.py -v
+# Tüm birim, API, veri seti, UI ve V5 motor testleri (100/100)
+.\.venv\Scripts\pytest -q
 
 # Frontend TypeScript kontrolü ve üretim derlemesi
 Set-Location frontend
 npm run build
 Set-Location ..
 
-# 300 DPI rapor grafiklerini yeniden üretme
+# 300 DPI rapor grafiklerini ve infografikleri yeniden üretme
 .\.venv\Scripts\python.exe scripts/generate_v1_to_v5_report_figures.py
+.\.venv\Scripts\python.exe scripts/generate_ymh463_report_figures.py
 ```
 
 ---
@@ -351,5 +391,6 @@ Bilimsel dürüstlük ve şeffaflık gereği sistemin bilinen sınırları aşa�
 > **Model Ağırlıkları Politikası:** Kaynak kodlar eğitim ve araştırma amaçlı olarak [MIT Lisansı](https://opensource.org/licenses/MIT) ile açıktır. Büyük eğitilmiş model ağırlıkları (`*.pt`, `*.pth`, `*.onnx`) `.gitignore` ile depo dışında tutulur; ticari kullanım veya özel dağıtım proje sahibinin yazılı iznine tabidir.
 
 **Yiğit Kerem Canbay**  
-- Proje: *ForensiVision — Dijital Görüntülerde Sahtecilik Tespiti ve Manipüle Bölge Yerelleştirme Sistemi*  
-- GitHub: [@Yigit-Kerem-Canbay](https://github.com/Yigit-Kerem-Canbay)
+- **Kurum / Ders:** Fırat Üniversitesi Teknoloji Fakültesi — Yazılım Mühendisliği Bölümü (`YMH 463 Sayısal Görüntü İşleme Yöntemleri`)  
+- **Proje:** *ForensiVision — Dijital Görüntülerde Sahtecilik Tespiti ve Manipüle Bölge Yerelleştirme Sistemi*  
+- **GitHub:** [@Yigit-Kerem-Canbay](https://github.com/Yigit-Kerem-Canbay)

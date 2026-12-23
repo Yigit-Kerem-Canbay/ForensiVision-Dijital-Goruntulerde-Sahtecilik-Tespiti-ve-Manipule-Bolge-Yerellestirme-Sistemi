@@ -1,6 +1,13 @@
+/**
+ * ForensiVision V5 Üst Başlık (Header) Bileşeni.
+ *
+ * Uygulama logosunu, geçmiş kenar çubuğu açma/kapama düğmesini, özet analiz
+ * istatistiklerini, sunucu/model hazırlık rozetini ve "Yeni Analiz" eylemini sunar.
+ */
 import { Plus, ShieldCheck, Activity, Cpu, PanelLeft } from 'lucide-react';
 import type { HealthResponse, HistoryStats } from '../types';
 
+/** Header bileşeni özellik (props) sözleşmesi. */
 interface HeaderProps {
   health: HealthResponse | null;
   stats: HistoryStats;
@@ -10,6 +17,9 @@ interface HeaderProps {
   showNewButton: boolean;
 }
 
+/**
+ * Sabit üst gezinme ve sistem durum çubuğunu render eder.
+ */
 export function Header({
   health,
   stats,
@@ -18,6 +28,7 @@ export function Header({
   onNewAnalysis,
   showNewButton,
 }: HeaderProps) {
+  // Backend sağlık yanıtında modelin belleğe yüklenip yüklenmediğini kontrol et
   const isReady = health?.model_loaded === true;
 
   return (
@@ -56,6 +67,7 @@ export function Header({
 
         {/* Sağ: Durum rozetleri + İstatistik + Yeni Analiz */}
         <div className="flex items-center gap-2 sm:gap-3">
+          {/* Toplam analiz ve karar dağılımı özet şeridi */}
           {stats.total > 0 && (
             <div className="hidden items-center gap-2 rounded-full border border-slate-800 bg-slate-900/70 px-3 py-1 text-[11px] font-medium text-slate-300 lg:flex">
               <Activity className="h-3.5 w-3.5 text-slate-400" />
@@ -67,6 +79,7 @@ export function Header({
             </div>
           )}
 
+          {/* V5 çıkarım motoru ve donanım cihazı (CPU/CUDA) hazırlık rozeti */}
           <div
             className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
               isReady
@@ -90,6 +103,7 @@ export function Header({
             )}
           </div>
 
+          {/* Aktif sonuç veya tarama varken yeni görsel yüklemeye dönüş düğmesi */}
           {showNewButton && (
             <button
               type="button"

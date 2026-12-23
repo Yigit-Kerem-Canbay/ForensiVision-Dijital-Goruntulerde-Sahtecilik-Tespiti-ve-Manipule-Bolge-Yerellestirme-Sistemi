@@ -30,7 +30,14 @@ import numpy as np
 
 @dataclass(frozen=True)
 class DegradationResult:
-    """Bozulma zinciri çıktısı."""
+    """Bozulma zinciri çıktısı.
+
+    Attributes:
+        image_bgr: Bozulma uygulanmış 3 kanallı BGR görüntü.
+        mask: Varsa görüntüyle eşzamanlı ölçeklenmiş doğruluk maskesi.
+        applied_chain: Uygulanan bozulma zinciri adı ('lossless_png', 'whatsapp' vb.).
+        metadata: Sıkıştırma kalitesi ve yeniden boyutlandırma gibi işlem detayları.
+    """
 
     image_bgr: np.ndarray
     mask: np.ndarray | None
@@ -42,6 +49,7 @@ class FormatAgnosticDegrader:
     """Görüntü formatı bağımsızlığı sağlayan gerçek dünya kanal simülatörü."""
 
     def __init__(self, seed: int | None = None) -> None:
+        """Deterministik veya rastgele bozulma üretimi için üreteci başlatır."""
         self.rng = random.Random(seed)
         self.np_rng = np.random.default_rng(seed)
 
@@ -114,6 +122,7 @@ class FormatAgnosticDegrader:
             - 'webp'          (%10): WebP sıkıştırması (Q70..95)
             - 'noise_jpeg'    (%10): Sensör gürültüsü + hafif bulanıklık + JPEG
         """
+        # Belirtilen mod yoksa ağırlıklı olasılık dağılımından rastgele bir kanal bozulması seç
         if mode is None:
             modes = [
                 "lossless_png",
@@ -130,6 +139,7 @@ class FormatAgnosticDegrader:
         out_mask = mask.copy() if mask is not None else None
         meta: dict[str, Any] = {"mode": mode}
 
+        # Seçilen kanal bozulmasını görüntüye (ve varsa maskeye) uygula
         if mode == "lossless_png":
             # Kayıpsız formatta bırak (model PNG'nin de temiz olabileceğini öğrensin)
             pass
@@ -174,7 +184,15 @@ class FormatAgnosticDegrader:
 
 @dataclass(frozen=True)
 class SyntheticCopyMoveSample:
-    """Dinamik olarak üretilmiş kopyala-kaydır örneği."""
+    """Dinamik olarak üretilmiş kopyala-kaydır örneği.
+
+    Attributes:
+        forged_bgr: Sentetik Copy-Move uygulanmış 3 kanallı BGR görüntü.
+        combined_mask: Hem kaynak hem hedef bölgeleri kapsayan birleşik ikili maske.
+        source_mask: Yalnızca kopyalanan kaynak bölgeyi gösteren ikili maske.
+        target_mask: Yalnızca yapıştırılan hedef bölgeyi gösteren ikili maske.
+        metadata: Dönüşüm açısı, ölçek ve koordinat bilgilerini içeren sözlük.
+    """
 
     forged_bgr: np.ndarray
     combined_mask: np.ndarray  # uint8 (0 veya 255): kaynak + hedef
@@ -189,6 +207,7 @@ class SyntheticCopyMoveGenerator:
     """
 
     def __init__(self, seed: int | None = None) -> None:
+        """Sentetik Copy-Move üretecini isteğe bağlı rastgelelik tohumu ile başlatır."""
         self.rng = random.Random(seed)
         self.np_rng = np.random.default_rng(seed)
 
@@ -198,6 +217,7 @@ class SyntheticCopyMoveGenerator:
         cx, cy = w // 2, h // 2
         base_r = min(h, w) * 0.40
 
+        # Rastgele kutupsal açılar ve yarıçap sapmalarıyla düzensiz çokgen köşeleri üret
         num_pts = self.rng.randint(7, 12)
         pts = []
         for i in range(num_pts):
@@ -301,6 +321,7 @@ class SyntheticCopyMoveGenerator:
         blended = transformed_patch.astype(np.float32) * alpha_3c + roi * (1.0 - alpha_3c)
         forged[best_ty : best_ty + patch_h, best_tx : best_tx + patch_w] = np.clip(blended, 0, 255).astype(np.uint8)
 
+        # Birleşik, kaynak ve hedef doğruluk maskelerini oluştur
         target_mask_full = np.zeros((H, W), dtype=np.uint8)
         target_mask_full[best_ty : best_ty + patch_h, best_tx : best_tx + patch_w] = (
             (transformed_mask > 127).astype(np.uint8) * 255

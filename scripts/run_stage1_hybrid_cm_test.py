@@ -68,6 +68,7 @@ def strict_rootsift_copymove_check(img_bgr: np.ndarray) -> tuple[int, float]:
     descs_f = np.sqrt(descs_f)
     descs_f /= (np.linalg.norm(descs_f, axis=1, keepdims=True) + 1e-7)
 
+    # Uzamsal mesafe filtresi ve sıkı Lowe oran testi (0.65) ile aday eşleşmeleri seç
     matcher = cv2.BFMatcher(cv2.NORM_L2, crossCheck=False)
     raw_matches = matcher.knnMatch(descs_f, descs_f, k=4)
 
@@ -99,6 +100,7 @@ def strict_rootsift_copymove_check(img_bgr: np.ndarray) -> tuple[int, float]:
     if len(src_pts) < 8:
         return 0, 0.0
 
+    # Aday eşleşmeler üzerinde kısmi afin RANSAC doğrulaması çalıştır
     src_arr = np.array(src_pts, dtype=np.float32)
     dst_arr = np.array(dst_pts, dtype=np.float32)
     try:
@@ -145,6 +147,7 @@ def _evaluate_with_counts(
     y_score: np.ndarray,
     mtypes: np.ndarray,
 ) -> dict[str, Any]:
+    """%90, %92 ve %95 temiz özgüllük hedeflerinde sınıf bazlı yakalama sayılarını ve metrikleri hesaplar."""
     au_m = mtypes == "authentic"
     cm_m = mtypes == "copy_move"
     sp_m = mtypes == "splicing"
@@ -174,6 +177,7 @@ def _evaluate_with_counts(
 
 
 def main() -> None:
+    """RootSIFT geometrik doğrulama ve 5-geçişli V3 çıkarımını birleştirerek Aşama 1 hibrit testini yürütür."""
     parser = argparse.ArgumentParser(description="ForensiVision V3 Aşama 1: RootSIFT+RANSAC + Çok-Ölçekli Test")
     parser.add_argument("--base-dir", type=Path, default=Path("data/real_world_test"))
     parser.add_argument("--weights", type=Path, default=Path("models/v3_trained/forensivision_v3_best.pt"))

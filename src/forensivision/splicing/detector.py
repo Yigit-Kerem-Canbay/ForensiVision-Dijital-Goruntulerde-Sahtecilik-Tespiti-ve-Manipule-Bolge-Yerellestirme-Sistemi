@@ -102,6 +102,7 @@ def _filter_small_regions(mask: np.ndarray, min_area: int) -> np.ndarray:
     if min_area <= 0 or np.count_nonzero(mask) == 0:
         return mask
 
+    # 8-komşuluklu bağlantılı bileşen analizi ile her bölgenin piksel alanını ölç
     bin_mask = (mask > 0).astype(np.uint8)
     num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(bin_mask, connectivity=8)
 
@@ -204,6 +205,7 @@ def detect_splicing(
 
     final_mask = _filter_small_regions(fused_mask, config.min_region_area)
 
+    # İsteğe bağlı olarak dış konturların içini tamamen doldur
     if config.fill_contours and np.count_nonzero(final_mask) > 0:
         contours, _ = cv2.findContours(final_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         filled_mask = np.zeros_like(final_mask)

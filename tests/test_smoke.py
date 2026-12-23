@@ -59,6 +59,7 @@ def test_opencv_feature_detectors_available():
     cv2.rectangle(synthetic_img, (20, 20), (60, 60), 255, -1)
     cv2.putText(synthetic_img, "FV", (80, 110), cv2.FONT_HERSHEY_SIMPLEX, 1, 0, 2)
 
+    # Sentetik görüntü üzerinde SIFT ve ORB anahtar nokta ile betimleyici üretimini doğrula
     kp_sift, des_sift = sift.detectAndCompute(synthetic_img, None)
     assert len(kp_sift) > 0, "SIFT sentetik görüntü üzerinde anahtar nokta tespit edebilmelidir."
     assert des_sift is not None and des_sift.shape[0] == len(kp_sift)

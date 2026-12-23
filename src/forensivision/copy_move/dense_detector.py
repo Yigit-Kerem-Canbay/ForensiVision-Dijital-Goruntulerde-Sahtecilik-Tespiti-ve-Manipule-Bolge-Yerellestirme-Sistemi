@@ -25,7 +25,16 @@ import numpy as np
 
 @dataclass(frozen=True)
 class DenseCopyMoveResult:
-    """Yoğun alan (Dense-Field) Copy-Move analiz sonucu."""
+    """Yoğun alan (Dense-Field) Copy-Move analiz sonucu.
+
+    Attributes:
+        mask: Orijinal görüntü boyutunda ikili tahmin maskesi (uint8, 0 veya 255; kaynak + hedef).
+        score: [0.0, 1.0] aralığında normalize edilmiş yoğun eşleşme güven skoru.
+        dominant_cluster_blocks: Aynı öteleme vektörünü paylaşan tutarlı blok sayısı.
+        mean_similarity: Tutarlı kümedeki blok çiftleri arasındaki ortalama benzerlik.
+        shift_vector_xy: Baskın öteleme vektörü (dx, dy) piksel cinsinden.
+        diagnostics: Geçerli blok sayısı, adaylar ve küme istatistiklerini içeren tanı sözlüğü.
+    """
 
     mask: np.ndarray               # (H, W) uint8 (0 veya 255): kaynak + hedef
     score: float                   # [0.0, 1.0] normalize yoğun eşleşme güven skoru
@@ -49,6 +58,18 @@ class DenseFieldCopyMoveDetector:
         max_rgb_mad: float = 3.2,
         min_consistent_blocks: int = 9,
     ) -> None:
+        """Yoğun alan Copy-Move dedektörünü yapılandırır ve ortogonal DCT bazını hazırlar.
+
+        Args:
+            max_work_side: İşlem hızını korumak için izin verilen maksimum uzun kenar (piksel).
+            block_size: Öznitelik çıkarılacak kare blok boyutu (piksel).
+            stride: Kayar pencere adım aralığı (piksel).
+            min_block_std: Düz/tekdüze arka plan bloklarını elemek için minimum parlaklık standart sapması.
+            min_spatial_dist_grid: Öz-eşlemeyi önlemek için ızgara birimi cinsinden minimum uzamsal mesafe.
+            ratio_threshold: Lowe 1./2. komşu mesafe oranı eşiği.
+            max_rgb_mad: Doğal tekrarlayan dokuları elemek için maksimum 3-kanallı RGB ortalama mutlak farkı.
+            min_consistent_blocks: Sahtecilik kararı için gereken minimum tutarlı blok sayısı.
+        """
         self.max_work_side = max_work_side
         self.block_size = block_size
         self.stride = stride
@@ -61,8 +82,10 @@ class DenseFieldCopyMoveDetector:
 
     @staticmethod
     def _build_orthogonal_basis(bs: int) -> np.ndarray:
+        """Blok içi yapısal dokuyu özetlemek için 15 adet birim-normlu 2D DCT taban fonksiyonu üretir."""
         basis_list = []
         y, x = np.mgrid[0:bs, 0:bs].astype(np.float32)
+        # DC (u=0, v=0) bileşeni hariç düşük-orta frekanslı 4x4 DCT tabanlarını hesapla
         for u in range(4):
             for v in range(4):
                 if u == 0 and v == 0:
@@ -76,7 +99,14 @@ class DenseFieldCopyMoveDetector:
         return np.stack(basis_list, axis=0).astype(np.float32)
 
     def detect(self, image_bgr: np.ndarray) -> DenseCopyMoveResult:
-        """Görüntü üzerinde tam çözünürlüklü yoğun alan kopyala-kaydır analizi çalıştırır."""
+        """Görüntü üzerinde tam çözünürlüklü yoğun alan kopyala-kaydır analizi çalıştırır.
+
+        Args:
+            image_bgr: İncelenecek 3 kanallı BGR NumPy görüntüsü.
+
+        Returns:
+            DenseCopyMoveResult: Tahmin maskesi, güven skoru, baskın öteleme vektörü ve tanı bilgileri.
+        """
         orig_h, orig_w = image_bgr.shape[:2]
         long_side = max(orig_h, orig_w)
 
@@ -90,6 +120,7 @@ class DenseFieldCopyMoveDetector:
             work_h, work_w = orig_h, orig_w
             img_work = image_bgr
 
+        # Kayar pencere ızgara boyutlarını ve toplam blok sayısını hesapla
         bs = self.block_size
         st = self.stride
         grid_h = (work_h - bs) // st + 1
@@ -98,6 +129,7 @@ class DenseFieldCopyMoveDetector:
 
         from numpy.lib.stride_tricks import sliding_window_view
 
+        # Parlaklık (Y) ve B, G, R kanallarından örtüşen blok görünümlerini sıfır-kopya ile çıkar
         bgr_f = img_work.astype(np.float32)
         y_chan = 0.114 * bgr_f[:, :, 0] + 0.587 * bgr_f[:, :, 1] + 0.299 * bgr_f[:, :, 2]
 
@@ -106,6 +138,7 @@ class DenseFieldCopyMoveDetector:
         g_blocks = sliding_window_view(bgr_f[:, :, 1], (bs, bs))[::st, ::st].reshape(n_blocks, bs * bs)
         r_blocks = sliding_window_view(bgr_f[:, :, 2], (bs, bs))[::st, ::st].reshape(n_blocks, bs * bs)
 
+        # Düz/dokusuz arka plan bloklarını (gökyüzü, duvar vb.) standart sapma eşiğiyle ele
         y_std = y_blocks.std(axis=1)
         valid_mask = y_std >= self.min_block_std
         valid_indices = np.nonzero(valid_mask)[0]
@@ -130,6 +163,7 @@ class DenseFieldCopyMoveDetector:
         gv = g_blocks[valid_indices]
         rv = r_blocks[valid_indices]
 
+        # Geçerli bloklar için ortalama-sıfırlanmış DCT yapısal öznitelikleri ve BGR renk istatistiklerini birleştir
         yv_zero = yv - yv.mean(axis=1, keepdims=True)
         basis_flat = self._basis.reshape(self._basis.shape[0], -1)
         struct_feat = (yv_zero @ basis_flat.T) / float(bs)
@@ -150,15 +184,18 @@ class DenseFieldCopyMoveDetector:
         gy = valid_indices // grid_w
         gx = valid_indices % grid_w
 
+        # Tüm geçerli blok çiftleri arasındaki Öklid öznitelik mesafesini matris çarpımıyla hesapla
         sq_norms = np.sum(feats ** 2, axis=1, keepdims=True)
         dist_sq = np.maximum(sq_norms + sq_norms.T - 2.0 * (feats @ feats.T), 0.0)
         dist_mat = np.sqrt(dist_sq)
 
+        # Aynı fiziksel bölgedeki komşu blokların birbirini eşlemesini önlemek için uzamsal maskeleme uygula
         dy_mat = np.abs(gy[:, None] - gy[None, :])
         dx_mat = np.abs(gx[:, None] - gx[None, :])
         spatial_close = (dy_mat < self.min_spatial_dist_grid) & (dx_mat < self.min_spatial_dist_grid)
         dist_mat[spatial_close] = 1e9
 
+        # Her blok için en yakın 1. komşuyu bul
         m = len(valid_indices)
         arange_m = np.arange(m)
         best1_j = np.argmin(dist_mat, axis=1)
@@ -199,12 +236,14 @@ class DenseFieldCopyMoveDetector:
         cand_j = best1_j[cand_i]
         cand_mad = rgb_mad[cand_i]
 
+        # Aday eşleşmelerin öteleme (shift) vektörlerini yönden bağımsız kanonik işaretle grupla
         raw_dy = gy[cand_j] - gy[cand_i]
         raw_dx = gx[cand_j] - gx[cand_i]
         flip_sign = (raw_dx < 0) | ((raw_dx == 0) & (raw_dy < 0))
         std_dx = np.where(flip_sign, -raw_dx, raw_dx)
         std_dy = np.where(flip_sign, -raw_dy, raw_dy)
 
+        # En sık tekrarlanan baskın öteleme vektörünü histogram ile belirle
         bins_2d = np.stack([std_dx, std_dy], axis=1)
         unique_bins, counts = np.unique(bins_2d, axis=0, return_counts=True)
 
@@ -227,6 +266,7 @@ class DenseFieldCopyMoveDetector:
                 diagnostics={"valid_blocks": m, "dominant_inliers": inlier_count},
             )
 
+        # Doğrulanan kaynak ve hedef bloklarını ızgara üzerinde işaretle ve morfolojik kapanışla birleştir
         grid_src = np.zeros((grid_h, grid_w), dtype=np.uint8)
         grid_dst = np.zeros((grid_h, grid_w), dtype=np.uint8)
         grid_src[gy[inlier_i], gx[inlier_i]] = 255
@@ -235,6 +275,7 @@ class DenseFieldCopyMoveDetector:
         k3 = np.ones((3, 3), dtype=np.uint8)
         grid_combined = cv2.morphologyEx(np.maximum(grid_src, grid_dst), cv2.MORPH_CLOSE, k3)
 
+        # İzole gürültü hücrelerini elemek için yalnızca yeterli alana sahip bağlı bileşenleri koru
         num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(grid_combined, connectivity=8)
         valid_comp_mask = np.zeros_like(grid_combined)
         max_comp_cells = 0
@@ -255,6 +296,7 @@ class DenseFieldCopyMoveDetector:
                 diagnostics={"reason": "no_compact_cluster", "active_cells": active_cells},
             )
 
+        # Geçerli ızgara hücrelerini piksel maskesine dönüştür ve gerekirse orijinal boyuta ölçekle
         work_mask = np.zeros((work_h, work_w), dtype=np.uint8)
         ay, ax = np.nonzero(valid_comp_mask)
         for r_idx, c_idx in zip(ay, ax):
@@ -266,6 +308,7 @@ class DenseFieldCopyMoveDetector:
             if (work_h != orig_h or work_w != orig_w)
             else work_mask
         )
+        # Ortalama RGB benzerliği ve tutarlı blok sayısından bileşik güven skoru hesapla
         mean_sim = float(np.clip(1.0 - (cand_mad[inlier_sel].mean() / 15.0), 0.0, 1.0))
         score = float(np.clip(inlier_count / 22.0, 0.40, 0.99) * mean_sim)
 

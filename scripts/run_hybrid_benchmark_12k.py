@@ -44,6 +44,7 @@ OLD_SUMMARY_PATH = PROJECT_ROOT / "data" / "output" / "experiments" / "deep_lear
 
 
 def safe_read_image(path: Path) -> np.ndarray | None:
+    """Dosya yolundaki görüntüyü Unicode karakter uyumlu şekilde BGR formatında okur."""
     try:
         with open(path, "rb") as f:
             buf = f.read()
@@ -53,6 +54,7 @@ def safe_read_image(path: Path) -> np.ndarray | None:
 
 
 def safe_read_mask(path: Path) -> np.ndarray | None:
+    """Dosya yolundaki doğruluk maskesini gri tonlamalı olarak okur."""
     try:
         with open(path, "rb") as f:
             buf = f.read()
@@ -63,6 +65,7 @@ def safe_read_mask(path: Path) -> np.ndarray | None:
 
 @dataclass
 class BenchmarkItem:
+    """Benchmark değerlendirmesinde kullanılacak görüntü, maske ve kategori bilgilerini tutar."""
     image_path: Path
     mask_path: Path | None
     is_tampered: bool
@@ -70,6 +73,7 @@ class BenchmarkItem:
 
 
 def scan_dataset_samples(seed: int = 42):
+    """CoMoFoD ve DEFACTO veri setlerinden 6 adet 2.000'er görsellik deney kümesi oluşturur."""
     print("Veri setleri taranıyor ve 6 deney kümesi hazırlanıyor...", flush=True)
     rng = np.random.RandomState(seed)
 
@@ -162,6 +166,7 @@ def scan_dataset_samples(seed: int = 42):
 
 
 def run_hybrid_suite(session, suite_key, samples, veri_seti, manip_turu, durum, batch_size=16):
+    """Verilen deney kümesi üzerinde ONNX derin öğrenme + SIFT hibrit değerlendirmesini yürütür."""
     print(f"\n" + "=" * 75)
     print(f"BAŞLATILIYOR: {veri_seti} - {manip_turu} ({durum}) | {len(samples)} Görsel")
     print("=" * 75, flush=True)
@@ -330,6 +335,7 @@ def run_hybrid_suite(session, suite_key, samples, veri_seti, manip_turu, durum, 
 
 
 def generate_comparative_report(results, old_results_map):
+    """Hibrit sistem sonuçlarını önceki ham DL sonuçlarıyla kıyaslayan Markdown raporunu üretir."""
     md = []
     md.append("# ForensiVision 12.000 Görsel Büyük Hibrit Karşılaştırma Raporu\n")
     md.append("Bu rapor; Kaggle üzerinde eğitilen ResNet-34 U-Net modeli ile Geometrik SIFT motorunun hibrit birleşimini (ForensiVision Fusion), önceki sadece derin öğrenmeden oluşan ham modelle **birebir karşılaştırır**.\n")
@@ -370,6 +376,7 @@ def generate_comparative_report(results, old_results_map):
 
 
 def main():
+    """Önceki DL sonuçlarını yükler, 12.000 görsellik hibrit benchmarkı çalıştırır ve raporları kaydeder."""
     print("=" * 75)
     print("FORENSIVISION: 12.000 GÖRSEL HİBRİT BENCHMARK MOTORU BAŞLATILIYOR")
     print("=" * 75)
@@ -381,7 +388,7 @@ def main():
             for item in old_list:
                 old_results_map[item["suite_key"]] = item
 
-    # ONNX Session
+    # ONNX Runtime çıkarım oturumunu 12 iş parçacığı ve tam grafik optimizasyonuyla başlat
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 12
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL

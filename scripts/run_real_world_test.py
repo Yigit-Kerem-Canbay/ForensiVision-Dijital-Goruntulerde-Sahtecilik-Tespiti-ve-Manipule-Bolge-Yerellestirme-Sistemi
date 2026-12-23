@@ -217,6 +217,7 @@ def _generate_splicing_sample(
 
 
 def _date_prefix(path: Path) -> str:
+    """Dosya adından tarih önekini (farklı gün kontrolü için) çıkarır."""
     stem = path.name
     return stem.split("_")[0] if "_" in stem else stem[:8]
 
@@ -328,6 +329,7 @@ def prepare_real_world_dataset(
 
 
 def _compute_binary_metrics(y_true: np.ndarray, y_score: np.ndarray, threshold: float) -> dict[str, Any]:
+    """Belirli bir karar eşiği için ikili sınıflandırma metriklerini ve karmaşıklık matrisini hesaplar."""
     y_pred = (y_score >= threshold).astype(np.int32)
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
     spec = float(tn / (tn + fp)) if (tn + fp) > 0 else 0.0
@@ -504,6 +506,7 @@ def run_evaluation(
 
 
 def main() -> None:
+    """Komut satırı argümanlarını okur, gerçek dünya test kümesini hazırlar ve değerlendirmeyi çalıştırır."""
     parser = argparse.ArgumentParser(description="ForensiVision V2 Gerçek Dünya Telefon Fotoğrafları Değerlendirmesi")
     parser.add_argument("--base-dir", type=Path, default=Path("data/real_world_test"))
     parser.add_argument("--weights", type=Path, default=Path("models/v2_trained/forensivision_v2_best.pt"))

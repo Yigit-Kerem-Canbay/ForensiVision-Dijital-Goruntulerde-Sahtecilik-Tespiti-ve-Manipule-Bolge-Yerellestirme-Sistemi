@@ -67,6 +67,7 @@ def _init_session_state() -> None:
 
 
 def main() -> None:
+    """Streamlit arayüzünü oluşturur, kullanıcı girdilerini alır ve klasik adli analiz akışını yürütür."""
     _init_session_state()
 
     # =========================================================================

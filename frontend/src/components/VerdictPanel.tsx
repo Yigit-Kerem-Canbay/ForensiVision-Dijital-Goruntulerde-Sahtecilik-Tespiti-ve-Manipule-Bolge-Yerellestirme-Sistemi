@@ -1,3 +1,9 @@
+/**
+ * ForensiVision V5 Adli Karar ve Üst Veri Paneli (VerdictPanel) Bileşeni.
+ *
+ * Manipülasyon olasılığı skorunu, kalibreli karar eşiğini, analiz süresini,
+ * uyarıları, pencere bazlı geçiş skorlarını ve EXIF üst veri özetini gösterir.
+ */
 import {
   ShieldCheck,
   ShieldAlert,
@@ -10,10 +16,12 @@ import {
 } from 'lucide-react';
 import type { AnalysisRecord, VerdictType } from '../types';
 
+/** VerdictPanel bileşeni özellik sözleşmesi. */
 interface VerdictPanelProps {
   record: AnalysisRecord;
 }
 
+// Karar sınıfına göre kart, rozet, ilerleme çubuğu ve ikon stilleri
 const VERDICT_STYLE: Record<
   VerdictType,
   { card: string; badge: string; bar: string; icon: typeof ShieldCheck }
@@ -38,6 +46,7 @@ const VERDICT_STYLE: Record<
   },
 };
 
+// Tekli TTA ve 6-geçişli tarama anahtarları için Türkçe pencere etiketleri
 const PASS_LABELS: Record<string, string> = {
   original: 'Orijinal Görünüm',
   hflip_tta: 'Yatay Ayna (TTA)',
@@ -49,7 +58,11 @@ const PASS_LABELS: Record<string, string> = {
   center: 'Merkez Karo',
 };
 
+/**
+ * Seçili analiz kaydının adli kararını, pencere skorlarını ve EXIF bulgularını render eder.
+ */
 export function VerdictPanel({ record }: VerdictPanelProps) {
+  // Olasılık, karar eşiği ve işaretli alan oranlarını yüzde gösterimine hazırla
   const st = VERDICT_STYLE[record.verdict];
   const Icon = st.icon;
   const scorePct = Math.round(record.tampered_probability * 1000) / 10;

@@ -1,5 +1,8 @@
 """
 ForensiVision V5 — FastAPI Backend, SQLite ve SSE Entegrasyon Testleri.
+
+Bu modül; sağlık kontrolü, tekil ve akışlı (SSE) görüntü analizi, görsel varlık
+sunumu, analiz geçmişi CRUD işlemleri ile güvenlik ve hata koruma mekanizmalarını doğrular.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from forensivision.models import ForensiVisionV2Net
 
 
 def _make_sample_jpeg(width: int = 360, height: int = 240, software: str = "Adobe Photoshop 2025") -> bytes:
+    """Belirtilen boyut ve EXIF yazılım bilgisiyle deterministik bir test JPEG bayt dizisi üretir."""
     arr = np.random.default_rng(7).integers(30, 220, size=(height, width, 3), dtype=np.uint8)
     img = Image.fromarray(arr, mode="RGB")
     exif = img.getexif()
@@ -32,6 +36,7 @@ def _make_sample_jpeg(width: int = 360, height: int = 240, software: str = "Adob
 
 @pytest.fixture()
 def client(tmp_path: Path) -> TestClient:
+    """Rastgele ağırlıklı CPU V5 motoru ve geçici depolama dizini ile izole FastAPI test istemcisi oluşturur."""
     model = ForensiVisionV2Net(pretrained_backbone=False)
     engine = ForensiVisionV5Engine(model=model, device="cpu", input_size=256, med_long_side=512)
     app = create_app(engine=engine, storage_dir=tmp_path / "history")
@@ -40,7 +45,10 @@ def client(tmp_path: Path) -> TestClient:
 
 
 def test_health_endpoint(client: TestClient) -> None:
+    """Sağlık kontrolü (/api/health) uç noktasının model durumunu, sürümü ve çözünürlük katmanlarını döndürdüğünü doğrular."""
+    # Sağlık uç noktasına istek gönder
     resp = client.get("/api/health")
+    # Yanıt durumunu ve beklenen alanları doğrula
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
@@ -50,6 +58,8 @@ def test_health_endpoint(client: TestClient) -> None:
 
 
 def test_analyze_and_assets_and_history_crud(client: TestClient) -> None:
+    """Görüntü analizi, üretilen varlıkların sunumu ve geçmiş kayıtlarının listeleme/detay/silme yaşam döngüsünü test eder."""
+    # Örnek JPEG oluştur ve analiz uç noktasına gönder
     jpeg_bytes = _make_sample_jpeg(width=360, height=240)
     resp = client.post(
         "/api/analyze",
@@ -94,6 +104,8 @@ def test_analyze_and_assets_and_history_crud(client: TestClient) -> None:
 
 
 def test_analyze_stream_sse(client: TestClient) -> None:
+    """SSE (/api/analyze/stream) uç noktasının 6 aşamalı ilerleme olaylarını ve final analiz sonucunu aktardığını doğrular."""
+    # Orta çözünürlüklü örnek görseli akışlı analiz uç noktasına gönder
     jpeg_bytes = _make_sample_jpeg(width=640, height=480, software="Camera App")
     with client.stream(
         "POST",
@@ -107,6 +119,7 @@ def test_analyze_stream_sse(client: TestClient) -> None:
             if line.startswith("data: "):
                 events.append(json.loads(line[6:]))
 
+    # İlerleme ve tamamlanma olaylarının sırasını ve geçmiş kaydını doğrula
     progress_events = [e for e in events if e["type"] == "progress"]
     complete_events = [e for e in events if e["type"] == "complete"]
     assert len(progress_events) == 6
@@ -119,6 +132,7 @@ def test_analyze_stream_sse(client: TestClient) -> None:
 
 
 def test_error_and_security_guards(client: TestClient) -> None:
+    """Bozuk görsel, geçersiz hassasiyet parametresi ve path traversal girişimlerinin uygun HTTP hata kodlarıyla reddedildiğini doğrular."""
     # Bozuk görsel baytları -> 400
     bad_img = client.post(
         "/api/analyze",

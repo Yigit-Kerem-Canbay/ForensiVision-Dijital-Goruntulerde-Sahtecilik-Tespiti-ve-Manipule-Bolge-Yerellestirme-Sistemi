@@ -65,11 +65,13 @@ def draw_copy_move_matches(
     point_color: tuple[int, int, int] = (0, 0, 255),
 ) -> np.ndarray:
     """Tespit edilen kaynak ve hedef inlier noktalarını ve aralarındaki eşleşme çizgilerini çizer."""
+    # Gri seviye görüntüyü renkli çizim yapılabilmesi için 3 kanallı BGR'ye dönüştür
     if image.ndim == 2:
         canvas = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
     else:
         canvas = image.copy()
 
+    # Her inlier çifti için bağlantı çizgisi ve kaynak (kırmızı) / hedef (mavi) işaretçisi çiz
     for p1, p2 in zip(pts_src, pts_dst):
         pt1 = (int(round(p1[0])), int(round(p1[1])))
         pt2 = (int(round(p2[0])), int(round(p2[1])))

@@ -28,6 +28,7 @@ def evaluate_splicing_variant(
     fill_contours: bool = True,
     edge_kernel_size: int = 5,
 ):
+    """Belirli bir Splicing yapılandırmasını temiz ve manipüle örnekler üzerinde değerlendirir."""
     clean_correct = 0
     clean_fa = 0
 
@@ -44,7 +45,7 @@ def evaluate_splicing_variant(
         min_region_area=min_area,
     )
 
-    # 1. Clean images
+    # 1. Temiz (özgün) görüntüler üzerinde yanlış alarm oranını ölç
     for s in clean_samples:
         img = _safe_read_image(s.image_path, cv2.IMREAD_COLOR)
         if img is None:
@@ -81,14 +82,14 @@ def evaluate_splicing_variant(
 
     clean_acc = (clean_correct / len(clean_samples)) * 100.0
 
-    # 2. Dirty images
+    # 2. Manipüle (Splicing) görüntüler üzerinde yakalama ve piksel isabetini ölç
     for s in dirty_samples:
         img = _safe_read_image(s.image_path, cv2.IMREAD_COLOR)
         if img is None:
             continue
         h, w = img.shape[:2]
         
-        # Load mask
+        # Gerçek zemin (ground-truth) maskesini yükle ve görüntü boyutuna eşitle
         mask_path = s.mask_path or s.target_mask_path
         if mask_path and mask_path.exists():
             m_raw = _safe_read_image(mask_path, cv2.IMREAD_GRAYSCALE)
@@ -123,6 +124,7 @@ def evaluate_splicing_variant(
         if is_flagged:
             dirty_detected += 1
 
+        # Piksel düzeyinde TP, FP, FN sayılarını biriktir
         tp = int(np.count_nonzero((pred_mask > 0) & (gt_mask > 0)))
         fp = int(np.count_nonzero((pred_mask > 0) & (gt_mask == 0)))
         fn = int(np.count_nonzero((pred_mask == 0) & (gt_mask > 0)))
@@ -142,6 +144,8 @@ def evaluate_splicing_variant(
 
 
 def main():
+    """Pilot veri alt kümesi üzerinde farklı Splicing eşik ve kenar baskılama varyantlarını kıyaslar."""
+    # CoMoFoD'dan 50 temiz ve Defacto'dan 50 Splicing örneği yükle
     cmfd = CoMoFoDDataset("data/raw/comofod")
     clean_50 = [s for s in cmfd if s.is_authentic()][:50]
 

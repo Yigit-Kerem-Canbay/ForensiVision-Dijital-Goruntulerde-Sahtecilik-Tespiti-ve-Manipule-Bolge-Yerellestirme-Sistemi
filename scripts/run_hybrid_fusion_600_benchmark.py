@@ -26,6 +26,7 @@ from forensivision.copy_move import CopyMoveConfig, detect_copy_move
 
 
 def read_image_safe(path: Path):
+    """Görüntüyü bellek tamponu üzerinden okuyarak BGR formatında döndürür."""
     with open(path, "rb") as f:
         buf = f.read()
     arr = np.frombuffer(buf, dtype=np.uint8)
@@ -33,6 +34,7 @@ def read_image_safe(path: Path):
 
 
 def read_mask_safe(path: Path):
+    """Doğruluk maskesini bellek tamponu üzerinden gri tonlamalı olarak okur."""
     with open(path, "rb") as f:
         buf = f.read()
     arr = np.frombuffer(buf, dtype=np.uint8)
@@ -40,6 +42,7 @@ def read_mask_safe(path: Path):
 
 
 def collect_600_samples(data_root: Path):
+    """CoMoFoD ve DEFACTO veri setlerinden 200 temiz, 200 Copy-Move ve 200 Splicing örneği seçer."""
     random.seed(42)
 
     # 1. 200 Temiz Görsel
@@ -81,10 +84,12 @@ def collect_600_samples(data_root: Path):
 
 
 def run_hybrid_benchmark():
+    """600 görsel üzerinde 4 katmanlı hibrit füzyon (U-Net + SIFT + Morfoloji) benchmarkını çalıştırır."""
     print("=" * 75)
     print("🛡️ FORENSIVISION 600 GÖRSEL 4 KATMANLI HİBRİT FÜZYON BENCHMARK TESTİ")
     print("=" * 75)
 
+    # ONNX modelini yükle ve çıkarım oturumunu başlat
     model_path = PROJECT_ROOT / "models" / "forensivision_model.onnx"
     if not model_path.exists():
         raise FileNotFoundError(f"ONNX Model bulunamadı: {model_path}")
@@ -217,6 +222,7 @@ def run_hybrid_benchmark():
         if idx % 50 == 0 or idx == len(all_samples):
             print(f"   İlerleme: [{idx}/{len(all_samples)}] ({time.time()-t_start:.1f}s) | Temiz: {stats['clean']['correct']} Doğru | Copy-Move: {stats['copymove']['detected']} Yakalandı | Splicing: {stats['splicing']['detected']} Yakalandı")
 
+    # Genel doğruluk, Precision, Recall ve F1 metriklerini hesaplayıp JSON olarak kaydet
     elapsed = time.time() - t_start
 
     clean_acc = (stats["clean"]["correct"] / stats["clean"]["total"]) * 100

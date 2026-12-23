@@ -38,10 +38,12 @@ from forensivision.models.forensivision_v2 import ForensiVisionV2Net
 SensitivityMode = Literal["balanced", "strict"]
 VerdictType = Literal["clean", "suspicious", "tampered"]
 
+# Karar eşikleri ve 3-kademeli çözünürlük kalibrasyon sabitleri
 SUSPICIOUS_MARGIN: float = 0.05
 LOW_RES_WARNING_PX: int = 320
 DEFAULT_V5_WEIGHTS: Path = Path("models/v5_trained/forensivision_v5_best.pt")
 
+# Her çözünürlük kademesi için doğrulanmış çıkarım modu ve balanced/strict eşikleri
 TIER_CONFIGS: dict[str, dict[str, Any]] = {
     "small_le_512": {
         "mode": "single_tta",
@@ -91,6 +93,7 @@ def smart_letterbox_to_square(
     Dönüş:
         (img_sq, valid_sq, (left, top, new_w, new_h))
     """
+    # Uzun kenar <= 512 ise büyütmeden koru; > 512 ise en-boy oranını koruyarak küçült
     h, w = img.shape[:2]
     if max(h, w) > target_size:
         scale = float(target_size) / float(max(h, w))
@@ -105,6 +108,7 @@ def smart_letterbox_to_square(
         valid_full = np.full((target_size, target_size), 255, dtype=np.uint8)
         return img_r, valid_full, (0, 0, target_size, target_size)
 
+    # 8-piksel (JPEG/DCT blok) hizalı merkez dolgusu hesapla ve gri (128) kenarlık ekle
     valid_r = np.full((new_h, new_w), 255, dtype=np.uint8)
     pad_h = target_size - new_h
     pad_w = target_size - new_w
@@ -147,6 +151,7 @@ def _to_tensors(
     valid_sq: np.ndarray,
     device: torch.device,
 ) -> tuple[torch.Tensor, torch.Tensor]:
+    """BGR uint8 kare görseli ve geçerlilik maskesini model girdi tensörlerine dönüştürür."""
     rgb = cv2.cvtColor(img_sq, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
     x_t = torch.from_numpy(rgb).permute(2, 0, 1).unsqueeze(0).contiguous().to(device)
     v_t = torch.from_numpy((valid_sq > 127).astype(np.float32)).unsqueeze(0).unsqueeze(0).contiguous().to(device)
@@ -174,12 +179,14 @@ def _score_outputs(
 
 def _postprocess_binary_mask(prob_map: np.ndarray, threshold: float = 0.50) -> np.ndarray:
     """Manipülasyon olasılık haritasını morfolojik olarak temizleyip ikili maskeye (0/255) dönüştürür."""
+    # Morfolojik açma/kapama ile tekil gürültü noktalarını temizle
     h, w = prob_map.shape[:2]
     raw_bin = (prob_map >= threshold).astype(np.uint8) * 255
     k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     clean_bin = cv2.morphologyEx(raw_bin, cv2.MORPH_OPEN, k5)
     clean_bin = cv2.morphologyEx(clean_bin, cv2.MORPH_CLOSE, k5)
 
+    # Bağlantılı bileşen analizi ile çok küçük yanlış pozitif adacıklarını ele
     num_lbl, lbls, stats, _ = cv2.connectedComponentsWithStats(clean_bin, connectivity=8)
     filtered = np.zeros_like(clean_bin)
     min_cc_px = max(32, int(h * w * 0.0003))
@@ -246,6 +253,7 @@ class ForensiVisionV5Engine:
         input_size: int = 512,
         med_long_side: int = 1024,
     ) -> None:
+        """Motoru, hedef cihazı, ağ girdi boyutunu ve 2B Hann birleştirme penceresini hazırlar."""
         self.device = torch.device(device)
         self.input_size = int(input_size)
         self.med_long_side = int(med_long_side)
@@ -287,6 +295,7 @@ class ForensiVisionV5Engine:
         total: int,
         label: str,
     ) -> None:
+        """İsteğe bağlı ilerleme geri çağrısına adım bilgisini iletir."""
         if callback is not None:
             callback(step, total, label)
 
@@ -295,6 +304,7 @@ class ForensiVisionV5Engine:
         image_bgr: np.ndarray,
         progress_callback: Callable[[int, int, str], None] | None,
     ) -> tuple[float, np.ndarray, np.ndarray, dict[str, float]]:
+        """Kademe 1 (<=512px): Tek geçiş + yatay ayna (TTA) çıkarımını çalıştırır."""
         orig_h, orig_w = image_bgr.shape[:2]
         g_sq, g_v, (left, top, nw, nh) = smart_letterbox_to_square(image_bgr, target_size=self.input_size)
         x_orig, v_orig = _to_tensors(g_sq, g_v, self.device)
@@ -344,6 +354,9 @@ class ForensiVisionV5Engine:
         image_bgr: np.ndarray,
         progress_callback: Callable[[int, int, str], None] | None,
     ) -> tuple[float, np.ndarray, np.ndarray, dict[str, float]]:
+        """Kademe 2 ve 3 (>512px): 6-geçişli merkez örtüşmeli (Global + 4 Köşe + Merkez)
+        çıkarım yapar ve 2B Hann penceresi ile dikişsiz olasılık haritası birleştirir.
+        """
         orig_h, orig_w = image_bgr.shape[:2]
         s = self.input_size
 
@@ -412,10 +425,12 @@ class ForensiVisionV5Engine:
             else:
                 w_crop = cv2.resize(self._hann_win, (tw, th), interpolation=cv2.INTER_LINEAR)
 
+            # 2B Hann penceresi ağırlıklarıyla karo biriktiricilerine ekle
             prob_num[y0:y1, x0:x1] += w_crop * p_valid
             conf_num[y0:y1, x0:x1] += w_crop * c_valid
             weight_den[y0:y1, x0:x1] += w_crop
 
+        # 5 yerel karonun Hann-ağırlıklı ortalamasını al ve 1. global geçişle (%35 global + %65 yerel) harmanla
         hann_prob = prob_num / np.maximum(weight_den, 1e-6)
         hann_conf = conf_num / np.maximum(weight_den, 1e-6)
 
@@ -449,6 +464,7 @@ class ForensiVisionV5Engine:
         if sensitivity not in ("balanced", "strict"):
             raise ValueError(f"Geçersiz hassasiyet modu: {sensitivity}")
 
+        # Çözünürlük kademesini seç ve ilgili kademe modunu (single_tta veya six_pass) çalıştır
         t0 = time.perf_counter()
         orig_h, orig_w = image_bgr.shape[:2]
         tier_key = select_resolution_tier(orig_h, orig_w)
@@ -463,7 +479,8 @@ class ForensiVisionV5Engine:
 
         dl_score = float(np.clip(dl_score, 0.0, 1.0))
 
-        # 3 seviyeli karar ve yanlış piksel boyama koruması (Zero-FP Mask Gating)
+        # 3 seviyeli karar (tampered / suspicious / clean) ve Zero-FP Mask Gating:
+        # Yalnızca kesin manipülasyon kararında ikili maske üret; şüpheli/temizde maskeyi sıfırla.
         if dl_score >= threshold:
             verdict: VerdictType = "tampered"
             is_tampered = True
@@ -477,6 +494,7 @@ class ForensiVisionV5Engine:
             is_tampered = False
             binary_mask = np.zeros((orig_h, orig_w), dtype=np.uint8)
 
+        # Düşük çözünürlük ve EXIF düzenleme yazılımı uyarılarını derle
         tampered_area_ratio = float(np.count_nonzero(binary_mask) / float(orig_h * orig_w))
         exif_info = dict(exif) if exif is not None else {"has_exif": False, "editing_software_detected": False}
 
@@ -522,9 +540,11 @@ class ForensiVisionV5Engine:
         progress_callback: Callable[[int, int, str], None] | None = None,
     ) -> tuple[ForensiVisionV5Result, np.ndarray]:
         """Ham dosya baytlarından EXIF çıkarır, yönlendirmeyi düzeltir ve V5 analizini çalıştırır."""
+        # EXIF üst verisini ve yönlendirme düzeltmeli BGR görüntüyü ham baytlardan çıkar
         exif_info = extract_exif_metadata(image_bytes=image_bytes)
         image_bgr, detected_format = decode_image_with_exif_orientation(image_bytes)
         exif_info["format"] = detected_format
+        # EXIF bulgularını da içerecek şekilde V5 çıkarımını çalıştır
         result = self.predict(
             image_bgr=image_bgr,
             sensitivity=sensitivity,

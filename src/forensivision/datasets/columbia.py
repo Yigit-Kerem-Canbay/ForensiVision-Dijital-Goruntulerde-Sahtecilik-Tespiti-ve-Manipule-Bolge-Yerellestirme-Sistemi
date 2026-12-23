@@ -21,6 +21,7 @@ class ColumbiaDataset(BaseDataset):
     """Columbia Splicing veri seti okuyucusu."""
 
     def __init__(self, root_dir: str | Path) -> None:
+        """Columbia Splicing okuyucusunu kök dizin ile başlatır."""
         super().__init__(root_dir=root_dir, name="Columbia", task_type="splicing")
 
     def load_samples(self) -> list[DatasetSample]:
@@ -76,5 +77,6 @@ class ColumbiaDataset(BaseDataset):
             )
             samples.append(sample)
 
+        # Deterministik sıralama ile örnek listesini döndür
         samples.sort(key=lambda s: s.sample_id)
         return samples

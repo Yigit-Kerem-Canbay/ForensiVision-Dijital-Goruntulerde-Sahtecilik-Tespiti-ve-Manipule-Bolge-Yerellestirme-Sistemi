@@ -38,6 +38,7 @@ SRM_KERNEL = np.array([
 
 
 def extract_srm_residual(img: np.ndarray) -> np.ndarray:
+    """Görüntüden 5x5 SRM yüksek frekans gürültü artık haritasını çıkarır ve [0, 1] aralığına normalize eder."""
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
     residual = cv2.filter2D(gray, -1, SRM_KERNEL)
     res_norm = np.clip(np.abs(residual) / 32.0, 0.0, 1.0)
@@ -45,6 +46,8 @@ def extract_srm_residual(img: np.ndarray) -> np.ndarray:
 
 
 class ForensicDataset(Dataset):
+    """ForensicLiteNet eğitimi ve değerlendirmesi için 4 kanallı (RGB + SRM) PyTorch veri kümesi."""
+
     def __init__(self, samples: list[DatasetSample], target_size=(160, 160)):
         self.samples = samples
         self.target_size = target_size
@@ -53,6 +56,7 @@ class ForensicDataset(Dataset):
         return len(self.samples)
 
     def __getitem__(self, idx):
+        """Görseli ve varsa yer-gerçeği maskesini okuyup 4 kanallı tensöre dönüştürür."""
         s = self.samples[idx]
         img = _safe_read_image(s.image_path)
         if img is None:
@@ -145,6 +149,7 @@ class ForensicLiteNet(nn.Module):
         )
 
     def forward(self, x):
+        """Kodlayıcı-çözücü ileri yayılımı ile piksel düzeyinde logit haritası döndürür."""
         e1 = self.enc1(x)
         e2 = self.enc2(self.pool1(e1))
         e3 = self.enc3(self.pool2(e2))
@@ -157,6 +162,7 @@ class ForensicLiteNet(nn.Module):
 
 
 def dice_loss(pred_logits, targets, smooth=1.0):
+    """Segmentasyon maskeleri için yumuşatılmış Dice kaybını hesaplar."""
     probs = torch.sigmoid(pred_logits)
     probs_flat = probs.view(-1)
     targets_flat = targets.view(-1)
@@ -166,6 +172,7 @@ def dice_loss(pred_logits, targets, smooth=1.0):
 
 
 def main():
+    """Veri kümelerini hazırlar, ForensicLiteNet modelini CPU'da eğitir ve holdout testlerini çalıştırır."""
     print("=" * 80)
     print("FORENSIVISION YEREL HAFİF DERİN ÖĞRENME MODELİ (ForensicLiteNet)")
     print("=" * 80)
@@ -258,6 +265,7 @@ def main():
     model.eval()
 
     def evaluate_suite(name: str, samples: list[DatasetSample], is_clean: bool = False):
+        """Belirli bir test alt kümesi üzerinde yakalama oranı, yanlış alarm ve piksel IoU metriklerini ölçer."""
         ds = ForensicDataset(samples, target_size=(160, 160))
         loader = DataLoader(ds, batch_size=1, shuffle=False)
 

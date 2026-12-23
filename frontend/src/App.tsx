@@ -1,3 +1,9 @@
+/**
+ * ForensiVision V5 Ana Uygulama Bileşeni.
+ *
+ * Sunucu sağlık yoklamasını, geçmiş analiz listesini, dosya yükleme akışını,
+ * canlı SSE tarama ilerlemesini ve sonuç/karar panellerini koordine eder.
+ */
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import {
@@ -20,24 +26,32 @@ import type {
   SensitivityMode,
 } from './types';
 
+// Geçmiş yüklenemediğinde veya boşken kullanılacak varsayılan istatistik nesnesi
 const EMPTY_STATS: HistoryStats = { total: 0, clean: 0, suspicious: 0, tampered: 0 };
 
+/**
+ * ForensiVision V5 Studio'nun kök arayüz bileşeni.
+ */
 export default function App() {
+  // Sunucu durumu ve geçmiş kenar çubuğu durumları
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [history, setHistory] = useState<AnalysisRecord[]>([]);
   const [stats, setStats] = useState<HistoryStats>(EMPTY_STATS);
   const [historyLoading, setHistoryLoading] = useState<boolean>(true);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
 
+  // Dosya seçimi, önizleme URL'si ve hassasiyet modu durumları
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [sensitivity, setSensitivity] = useState<SensitivityMode>('balanced');
 
+  // Aktif analiz, canlı ilerleme ve hata bildirimi durumları
   const [analyzing, setAnalyzing] = useState<boolean>(false);
   const [progress, setProgress] = useState<ProgressEvent | null>(null);
   const [activeRecord, setActiveRecord] = useState<AnalysisRecord | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Geçmiş analizleri ve özet istatistikleri backend API'den çeker
   const loadHistory = useCallback(async () => {
     try {
       const res = await fetchHistory();
@@ -50,6 +64,7 @@ export default function App() {
     }
   }, []);
 
+  // Açılışta sağlık ve geçmiş bilgisini al; ardından 15 saniyede bir sağlık yoklaması yap
   useEffect(() => {
     fetchHealth()
       .then(setHealth)
@@ -64,12 +79,14 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [loadHistory]);
 
+  // Önizleme nesne URL'si değiştiğinde veya bileşen söküldüğünde belleği serbest bırak
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
 
+  // Kullanıcı yeni bir dosya seçtiğinde önceki önizlemeyi temizleyip yenisini oluşturur
   const handleSelectFile = (file: File) => {
     setErrorMsg(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -77,12 +94,14 @@ export default function App() {
     setPreviewUrl(URL.createObjectURL(file));
   };
 
+  // Seçili görseli ve önizleme bağlantısını sıfırlar
   const handleClearFile = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setSelectedFile(null);
     setPreviewUrl(null);
   };
 
+  // Aktif sonucu temizleyip kullanıcıyı yeni yükleme ekranına döndürür
   const handleNewAnalysis = () => {
     setErrorMsg(null);
     setActiveRecord(null);
@@ -90,6 +109,7 @@ export default function App() {
     handleClearFile();
   };
 
+  // Seçili görseli SSE akışıyla backend'e gönderir ve adım adım ilerlemeyi izler
   const handleStartAnalysis = async () => {
     if (!selectedFile) return;
     setErrorMsg(null);
@@ -111,12 +131,14 @@ export default function App() {
     }
   };
 
+  // Kenar çubuğundan geçmiş bir analiz seçildiğinde aktif görünümü günceller
   const handleSelectHistory = (record: AnalysisRecord) => {
     setErrorMsg(null);
     setAnalyzing(false);
     setActiveRecord(record);
   };
 
+  // Geçmiş kaydını siler ve aktif görünümdeki kayıtsa ekranı temizler
   const handleDeleteHistory = async (recordId: string) => {
     try {
       await deleteHistoryItem(recordId);
@@ -131,6 +153,7 @@ export default function App() {
 
   return (
     <div className="bg-lab-grid flex min-h-screen flex-col">
+      {/* Üst gezinme ve sistem durum çubuğu */}
       <Header
         health={health}
         stats={stats}
@@ -141,6 +164,7 @@ export default function App() {
       />
 
       <div className="flex flex-1 overflow-hidden">
+        {/* Geçmiş analizler kenar çubuğu (masaüstü görünümde) */}
         {sidebarOpen && (
           <div className="hidden lg:block lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16">
             <HistorySidebar
@@ -153,6 +177,7 @@ export default function App() {
           </div>
         )}
 
+        {/* Ana çalışma alanı: hata/model uyarıları ve duruma göre tarama, sonuç veya yükleme ekranı */}
         <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
           {/* Hata bildirimi */}
           {errorMsg && (

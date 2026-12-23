@@ -1,16 +1,14 @@
 """
-Unit tests for the ForensiVision UI helpers and synthetic demo module.
+ForensiVision Arayüz Yardımcıları ve Sentetik Demo Modülü Birim Testleri.
 
-Covers:
-- Image decoding and color space conversions (BGR for algorithms, RGB for Streamlit)
-- Corrupted, empty, or invalid file inputs
-- Dimension limit safety
-- Ground truth mask loading and strict dimension matching (mismatch raises ValueError)
-- Honest metrics behavior (None when ground truth is absent)
-- Copy-Move and Splicing analysis runners
-- Export JSON payload generation
-- PNG byte buffer encoding
-- Synthetic demo generators
+Kapsam:
+- Görüntü çözümleme ve renk uzayı dönüşümleri (algoritmalar için BGR, arayüz için RGB)
+- Bozuk, boş veya geçersiz dosya girdilerinin hata yönetimi
+- Gerçek maske (ground truth) yükleme ve sıkı boyut eşleştirme doğrulaması
+- Gerçek maske olmadığında dürüst metrik davranışı (None döndürme)
+- Copy-Move ve Splicing analiz çalıştırıcıları
+- Dışa aktarım JSON yükü oluşturma ve PNG bayt tamponu kodlama
+- Sentetik demo örnek üreticileri
 """
 
 from __future__ import annotations
@@ -41,7 +39,7 @@ from forensivision.ui.synthetic import (
 
 @pytest.fixture
 def sample_png_bytes() -> bytes:
-    """Creates raw PNG bytes of a small test image."""
+    """Küçük bir test görüntüsü için ham PNG bayt dizisi üretir."""
     img = np.full((60, 80, 3), 150, dtype=np.uint8)
     img[15:35, 20:40] = [200, 50, 50]
     success, buffer = cv2.imencode(".png", img)
@@ -51,7 +49,7 @@ def sample_png_bytes() -> bytes:
 
 @pytest.fixture
 def sample_mask_bytes() -> bytes:
-    """Creates raw PNG bytes of a small test mask."""
+    """Küçük bir test maskesi için ham PNG bayt dizisi üretir."""
     mask = np.zeros((60, 80), dtype=np.uint8)
     mask[15:35, 20:40] = 255
     success, buffer = cv2.imencode(".png", mask)
@@ -60,12 +58,12 @@ def sample_mask_bytes() -> bytes:
 
 
 # =========================================================================
-# Image Loading & Validation Tests
+# Görüntü Yükleme ve Doğrulama Testleri
 # =========================================================================
 
 
 def test_load_uploaded_image_valid(sample_png_bytes: bytes):
-    """Verifies that valid image bytes produce correct BGR, RGB arrays and format."""
+    """Geçerli görüntü baytlarının doğru BGR, RGB dizileri ve format bilgisi ürettiğini doğrular."""
     img_bgr, img_rgb, fmt = load_uploaded_image(sample_png_bytes, filename="test.png")
 
     assert img_bgr.shape == (60, 80, 3)
@@ -74,14 +72,13 @@ def test_load_uploaded_image_valid(sample_png_bytes: bytes):
     assert img_bgr.dtype == np.uint8
     assert img_rgb.dtype == np.uint8
 
-    # Verify BGR vs RGB channel ordering
-    # Pixel [15, 20] was set to BGR [200, 50, 50]
+    # BGR ve RGB kanal sıralamasını doğrula ([15, 20] pikseli BGR [200, 50, 50] olarak ayarlandı)
     assert np.array_equal(img_bgr[15, 20], [200, 50, 50])
     assert np.array_equal(img_rgb[15, 20], [50, 50, 200])
 
 
 def test_load_uploaded_image_from_bytesio(sample_png_bytes: bytes):
-    """Verifies that BytesIO buffers are supported cleanly."""
+    """BytesIO bellek tamponlarının sorunsuz desteklendiğini doğrular."""
     bio = io.BytesIO(sample_png_bytes)
     img_bgr, img_rgb, fmt = load_uploaded_image(bio)
     assert img_bgr.shape == (60, 80, 3)
@@ -89,7 +86,7 @@ def test_load_uploaded_image_from_bytesio(sample_png_bytes: bytes):
 
 
 def test_load_uploaded_image_invalid_and_empty():
-    """Verifies that invalid or empty inputs raise clear ValueErrors."""
+    """Geçersiz veya boş girdilerde açıklayıcı ValueError istisnalarının fırlatıldığını doğrular."""
     with pytest.raises(ValueError, match="boş veya None"):
         load_uploaded_image(None)
 
@@ -101,12 +98,12 @@ def test_load_uploaded_image_invalid_and_empty():
 
 
 # =========================================================================
-# Ground Truth Loading & Dimension Validation Tests
+# Gerçek Maske (Ground Truth) Yükleme ve Boyut Doğrulama Testleri
 # =========================================================================
 
 
 def test_validate_and_load_ground_truth_valid(sample_mask_bytes: bytes):
-    """Verifies that matching mask dimensions return binary uint8 mask [0, 255]."""
+    """Beklenen boyutla eşleşen maskenin [0, 255] ikili uint8 maske olarak döndürüldüğünü doğrular."""
     mask = validate_and_load_ground_truth(sample_mask_bytes, expected_shape=(60, 80))
     assert mask is not None
     assert mask.shape == (60, 80)
@@ -116,31 +113,31 @@ def test_validate_and_load_ground_truth_valid(sample_mask_bytes: bytes):
 
 
 def test_validate_and_load_ground_truth_none():
-    """Verifies that passing None returns None without errors."""
+    """None veya boş bayt dizisi verildiğinde hata vermeden None döndürüldüğünü doğrular."""
     assert validate_and_load_ground_truth(None, expected_shape=(60, 80)) is None
     assert validate_and_load_ground_truth(b"", expected_shape=(60, 80)) is None
 
 
 def test_validate_and_load_ground_truth_dimension_mismatch(sample_mask_bytes: bytes):
-    """Verifies that dimension mismatch raises ValueError and prevents silent resizing."""
+    """Boyut uyuşmazlığında sessiz yeniden boyutlandırmayı önlemek için ValueError fırlatıldığını doğrular."""
     with pytest.raises(ValueError, match="uyuşmuyor"):
         validate_and_load_ground_truth(sample_mask_bytes, expected_shape=(100, 100))
 
 
 # =========================================================================
-# Honest Metrics Calculation Tests
+# Dürüst Metrik Hesaplama Testleri
 # =========================================================================
 
 
 def test_compute_optional_metrics_absent_ground_truth():
-    """Honest Metrics Rule: if no ground truth mask is uploaded, returns None."""
+    """Dürüst Metrik Kuralı: Gerçek maske yüklenmediğinde None döndürüldüğünü doğrular."""
     pred_mask = np.zeros((50, 50), dtype=np.uint8)
     res = compute_optional_metrics(pred_mask, gt_mask=None)
     assert res is None
 
 
 def test_compute_optional_metrics_present_ground_truth():
-    """Calculates metrics when ground truth is provided."""
+    """Gerçek maske sağlandığında doğruluk metriklerinin eksiksiz hesaplandığını doğrular."""
     gt = np.zeros((50, 50), dtype=np.uint8)
     gt[10:30, 10:30] = 255
 
@@ -157,12 +154,12 @@ def test_compute_optional_metrics_present_ground_truth():
 
 
 # =========================================================================
-# Analysis Runners & Export Payload Tests
+# Analiz Çalıştırıcıları ve Dışa Aktarım Testleri
 # =========================================================================
 
 
 def test_run_copy_move_analysis_execution():
-    """Verifies running copy-move detector via UI helper."""
+    """Arayüz yardımcısı üzerinden Copy-Move tespit hattının çalıştığını doğrular."""
     img, _, _, _ = generate_synthetic_copy_move_sample()
     result, elapsed = run_copy_move_analysis(img)
 
@@ -173,7 +170,7 @@ def test_run_copy_move_analysis_execution():
 
 
 def test_run_splicing_analysis_execution():
-    """Verifies running splicing detector via UI helper."""
+    """Arayüz yardımcısı üzerinden Splicing tespit hattının çalıştığını doğrular."""
     img, _, _, _ = generate_synthetic_splicing_sample()
     result, elapsed = run_splicing_analysis(img)
 
@@ -183,7 +180,7 @@ def test_run_splicing_analysis_execution():
 
 
 def test_generate_export_payload_json():
-    """Verifies structure and serialization of export JSON payload."""
+    """Dışa aktarım JSON yükünün yapısını ve serileştirilebilirliğini doğrular."""
     img, _, gt, _ = generate_synthetic_copy_move_sample()
     cm_res, cm_time = run_copy_move_analysis(img)
     cm_metrics = compute_optional_metrics(cm_res.mask, gt)
@@ -208,7 +205,7 @@ def test_generate_export_payload_json():
 
 
 def test_buffer_encoding_helpers():
-    """Verifies encoding mask and image arrays into PNG byte buffers."""
+    """Maske ve görüntü dizilerinin PNG bayt tamponlarına kodlandığını doğrular."""
     mask = np.full((40, 40), 255, dtype=np.uint8)
     mask_bytes = mask_to_png_bytes(mask)
     assert isinstance(mask_bytes, bytes)
@@ -221,12 +218,12 @@ def test_buffer_encoding_helpers():
 
 
 # =========================================================================
-# Synthetic Demo Generator Tests
+# Sentetik Demo Üretici Testleri
 # =========================================================================
 
 
 def test_synthetic_demo_generators():
-    """Verifies both copy-move and splicing synthetic sample generators."""
+    """Hem Copy-Move hem de Splicing sentetik demo üreticilerinin beklenen boyutlarda çıktı verdiğini doğrular."""
     cm_bgr, cm_rgb, cm_gt, cm_desc = get_synthetic_demo_sample("copy_move")
     assert cm_bgr.shape == (400, 400, 3)
     assert cm_rgb.shape == (400, 400, 3)

@@ -24,6 +24,7 @@ class AnalysisRepository:
     """Thread-safe SQLite analiz geçmişi deposu."""
 
     def __init__(self, storage_dir: Path = DEFAULT_STORAGE_DIR) -> None:
+        """Depo dizinlerini hazırlar ve SQLite tablo şemasını başlatır."""
         self.storage_dir = Path(storage_dir)
         self.db_path = self.storage_dir / "forensivision.db"
         self.assets_root = self.storage_dir / "assets"
@@ -32,11 +33,13 @@ class AnalysisRepository:
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
+        """Çoklu iş parçacığı uyumlu ve sözlük erişimli SQLite bağlantısı açar."""
         conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         conn.row_factory = sqlite3.Row
         return conn
 
     def _init_schema(self) -> None:
+        """`analyses` tablosu mevcut değilse şemayı oluşturur."""
         with self._connect() as conn:
             conn.execute(
                 """
@@ -67,10 +70,12 @@ class AnalysisRepository:
             conn.commit()
 
     def get_asset_dir(self, record_id: str) -> Path:
+        """Belirtilen analiz kaydına ait görsel varlık klasör yolunu döndürür."""
         return self.assets_root / record_id
 
     @staticmethod
     def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+        """Veritabanı satırını API yanıtına uygun JSON-serileştirilebilir sözlüğe dönüştürür."""
         record_id = str(row["id"])
         return {
             "id": record_id,
@@ -102,8 +107,10 @@ class AnalysisRepository:
         file_size_bytes: int,
         result: ForensiVisionV5Result,
     ) -> dict[str, Any]:
+        """Analiz sonucunu ve üst verilerini veritabanına ekler, kaydedilen sözlüğü döndürür."""
         created_at = datetime.now(timezone.utc).isoformat()
         width, height = result.image_size
+        # Yol enjeksiyonunu önlemek için yalnızca temel dosya adını sakla
         safe_name = Path(filename).name if filename else "image"
 
         with self._connect() as conn:
@@ -148,6 +155,7 @@ class AnalysisRepository:
         return rec
 
     def list_records(self, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
+        """Kayıtları yeniden eskiye sıralayarak sayfalı biçimde listeler."""
         safe_limit = max(1, min(200, int(limit)))
         safe_offset = max(0, int(offset))
         with self._connect() as conn:
@@ -162,16 +170,19 @@ class AnalysisRepository:
         return [self._row_to_dict(r) for r in rows]
 
     def get_record(self, record_id: str) -> dict[str, Any] | None:
+        """Verilen kimliğe sahip analiz kaydını getirir; bulunamazsa `None` döndürür."""
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM analyses WHERE id = ?", (record_id,)).fetchone()
         return self._row_to_dict(row) if row is not None else None
 
     def delete_record(self, record_id: str) -> bool:
+        """Kaydı veritabanından ve ilişkili görsel varlık klasörünü diskten siler."""
         with self._connect() as conn:
             cur = conn.execute("DELETE FROM analyses WHERE id = ?", (record_id,))
             conn.commit()
             deleted = cur.rowcount > 0
 
+        # Veritabanı silme işlemi başarılıysa diski de temizle
         if deleted:
             asset_dir = self.get_asset_dir(record_id)
             if asset_dir.exists():
@@ -179,6 +190,7 @@ class AnalysisRepository:
         return deleted
 
     def get_stats(self) -> dict[str, int]:
+        """Tüm geçmiş kayıtlar üzerinden karar sınıfı dağılımını hesaplar."""
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT verdict, COUNT(*) AS cnt FROM analyses GROUP BY verdict"

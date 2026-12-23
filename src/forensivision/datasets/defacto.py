@@ -84,6 +84,7 @@ class DefactoDataset(BaseDataset):
             self.root_dir / "copymove" if self.task_type == "copy_move" else self.root_dir / "splicing",
         ]
 
+        # Görev türüne göre görüntü ve açıklama alt klasörlerini çözümle
         for candidate in candidates:
             if not candidate.is_dir():
                 continue
@@ -221,6 +222,7 @@ class DefactoDataset(BaseDataset):
                 if donor_path_meta:
                     metadata["donor_mask_path"] = donor_path_meta
 
+                # İsteğe bağlı olarak graph JSON dosyasından afin dönüşüm metaverilerini yükle
                 if self.load_metadata and graph_dir:
                     json_path = graph_dir / f"{stem}.json"
                     if json_path.is_file():
@@ -237,6 +239,7 @@ class DefactoDataset(BaseDataset):
                         except Exception:
                             pass
 
+                # Çözümlenen görüntü, maske ve metaverilerden DatasetSample nesnesi oluştur
                 sample = DatasetSample(
                     sample_id=sample_id,
                     task_type=self.task_type,

@@ -78,6 +78,7 @@ def generate_synthetic_copy_move(
 
 
 def main() -> None:
+    """Sentetik Copy-Move demosunu çalıştırır, metrikleri raporlar ve karşılaştırma görseli üretir."""
     print("=" * 60)
     print("ForensiVision — Sentetik Copy-Move Tespit ve Doğrulama Demosu")
     print("=" * 60)

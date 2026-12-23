@@ -35,9 +35,11 @@ from forensivision.fusion.v5_engine import (
     SensitivityMode,
 )
 
+# Yükleme boyutu sınırı ve kayıt kimliği doğrulama deseni
 MAX_UPLOAD_BYTES: int = 30 * 1024 * 1024  # 30 MB
 _RECORD_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 
+# Geliştirme ortamı React/Vite istemcileri için izin verilen CORS kökenleri
 ALLOWED_ORIGINS: list[str] = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -47,6 +49,7 @@ ALLOWED_ORIGINS: list[str] = [
 
 
 def _validate_sensitivity(sensitivity: str) -> SensitivityMode:
+    """Hassasiyet parametresini normalize eder ve yalnızca geçerli modlara izin verir."""
     value = str(sensitivity).strip().lower()
     if value not in ("balanced", "strict"):
         raise HTTPException(
@@ -57,6 +60,7 @@ def _validate_sensitivity(sensitivity: str) -> SensitivityMode:
 
 
 def _read_and_validate_upload(content: bytes) -> None:
+    """Yüklenen dosya baytlarının boş olmadığını ve boyut sınırını aşmadığını doğrular."""
     if not content:
         raise HTTPException(status_code=400, detail="Boş dosya yüklendi.")
     if len(content) > MAX_UPLOAD_BYTES:
@@ -74,12 +78,15 @@ def _run_and_persist(
     sensitivity: SensitivityMode,
     progress_callback: Any = None,
 ) -> dict[str, Any]:
+    """Çıkarım motorunu çalıştırır, görsel çıktıları diske yazar ve kaydı veritabanına işler."""
     record_id = uuid.uuid4().hex
+    # Model çıkarımını yürüt ve EXIF yönlendirmesi düzeltilmiş BGR görüntüyü al
     result, image_bgr = engine.predict_bytes(
         image_bytes=content,
         sensitivity=sensitivity,
         progress_callback=progress_callback,
     )
+    # Web arayüzünde gösterilecek orijinal, ısı haritası, bindirme ve maske dosyalarını kaydet
     save_visual_bundle(repo.get_asset_dir(record_id), image_bgr, result)
     return repo.save_record(
         record_id=record_id,
@@ -90,6 +97,7 @@ def _run_and_persist(
 
 
 def _sse_event(payload: dict[str, Any]) -> str:
+    """Sözlük yükünü Server-Sent Events (SSE) veri çerçevesi biçimine dönüştürür."""
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
@@ -103,10 +111,12 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(fastapi_app: FastAPI) -> AsyncIterator[None]:
+        """Uygulama başlangıcında V5 çıkarım motorunu ve SQLite deposunu durum nesnesine bağlar."""
         if engine is not None:
             fastapi_app.state.engine = engine
             fastapi_app.state.load_error = None
         else:
+            # Dışarıdan motor verilmediyse varsayılan ağırlık dosyasından yüklemeyi dene
             try:
                 fastapi_app.state.engine = ForensiVisionV5Engine.from_checkpoint(weights_path)
                 fastapi_app.state.load_error = None
@@ -116,6 +126,7 @@ def create_app(
         fastapi_app.state.repo = repo
         yield
 
+    # FastAPI örneği ve CORS ara katmanı yapılandırması
     fastapi_app = FastAPI(
         title="ForensiVision V5 API",
         description="Dijital Görüntülerde Sahtecilik Tespiti ve Manipüle Bölge Yerelleştirme Servisi",
@@ -132,6 +143,7 @@ def create_app(
 
     @fastapi_app.get("/api/health")
     async def health() -> dict[str, Any]:
+        """Sunucunun, yüklü V5 modelinin ve aktif donanım cihazının durumunu döndürür."""
         loaded_engine: ForensiVisionV5Engine | None = fastapi_app.state.engine
         return {
             "status": "ok" if loaded_engine is not None else "degraded",
@@ -147,6 +159,7 @@ def create_app(
         file: UploadFile = File(...),
         sensitivity: str = Form("balanced"),
     ) -> dict[str, Any]:
+        """Yüklenen görseli senkron olarak analiz eder ve veritabanına kaydeder."""
         loaded_engine: ForensiVisionV5Engine | None = fastapi_app.state.engine
         if loaded_engine is None:
             raise HTTPException(status_code=503, detail="ForensiVision V5 modeli henüz yüklenmedi.")
@@ -155,6 +168,7 @@ def create_app(
         _read_and_validate_upload(content)
         filename = file.filename or "upload.jpg"
 
+        # Ağır çıkarım işlemini olay döngüsünü bloklamamak için iş parçacığı havuzunda çalıştır
         try:
             record = await run_in_threadpool(
                 _run_and_persist,
@@ -174,6 +188,7 @@ def create_app(
         file: UploadFile = File(...),
         sensitivity: str = Form("balanced"),
     ) -> StreamingResponse:
+        """Görsel analizini SSE (Server-Sent Events) akışı üzerinden canlı ilerlemeyle yürütür."""
         loaded_engine: ForensiVisionV5Engine | None = fastapi_app.state.engine
         if loaded_engine is None:
             raise HTTPException(status_code=503, detail="ForensiVision V5 modeli henüz yüklenmedi.")
@@ -182,16 +197,19 @@ def create_app(
         _read_and_validate_upload(content)
         filename = file.filename or "upload.jpg"
 
+        # İş parçacığından asyncio olay döngüsüne güvenli ilerleme aktarımı için kuyruk kur
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
 
         def on_progress(step: int, total: int, label: str) -> None:
+            """Çıkarım motorundan gelen adım bilgisini SSE kuyruğuna iletir."""
             loop.call_soon_threadsafe(
                 queue.put_nowait,
                 {"type": "progress", "step": step, "total": total, "label": label},
             )
 
         async def worker() -> None:
+            """Analiz işini arka planda yürütüp tamamlanma veya hata olayını kuyruğa yazar."""
             try:
                 record = await asyncio.to_thread(
                     _run_and_persist,
@@ -209,6 +227,7 @@ def create_app(
                 await queue.put(None)
 
         async def event_generator() -> AsyncIterator[str]:
+            """Kuyruktan okunan olayları istemciye SSE formatında akıtır."""
             task = asyncio.create_task(worker())
             try:
                 while True:
@@ -230,6 +249,7 @@ def create_app(
 
     @fastapi_app.get("/api/history")
     async def list_history(limit: int = 50, offset: int = 0) -> dict[str, Any]:
+        """Geçmiş analiz kayıtlarını ve karar dağılımı istatistiklerini listeler."""
         active_repo: AnalysisRepository = fastapi_app.state.repo
         return {
             "items": active_repo.list_records(limit=limit, offset=offset),
@@ -238,6 +258,7 @@ def create_app(
 
     @fastapi_app.get("/api/history/{record_id}")
     async def get_history_item(record_id: str) -> dict[str, Any]:
+        """Belirtilen kayıt kimliğine ait tek analiz detayını döndürür."""
         if not _RECORD_ID_RE.match(record_id):
             raise HTTPException(status_code=400, detail="Geçersiz kayıt kimliği.")
         record = fastapi_app.state.repo.get_record(record_id)
@@ -247,6 +268,7 @@ def create_app(
 
     @fastapi_app.delete("/api/history/{record_id}")
     async def delete_history_item(record_id: str) -> dict[str, Any]:
+        """Analiz kaydını veritabanından ve ilişkili görsel dosyalarını diskten siler."""
         if not _RECORD_ID_RE.match(record_id):
             raise HTTPException(status_code=400, detail="Geçersiz kayıt kimliği.")
         deleted = fastapi_app.state.repo.delete_record(record_id)
@@ -256,6 +278,7 @@ def create_app(
 
     @fastapi_app.get("/api/assets/{record_id}/{filename}")
     async def get_asset(record_id: str, filename: str) -> FileResponse:
+        """İzin verilen analiz çıktı görsellerini güvenli biçimde servis eder."""
         if not _RECORD_ID_RE.match(record_id):
             raise HTTPException(status_code=400, detail="Geçersiz kayıt kimliği.")
         if filename not in ALLOWED_ASSET_FILES:
@@ -268,4 +291,5 @@ def create_app(
     return fastapi_app
 
 
+# ASGI sunucuları (uvicorn vb.) için varsayılan uygulama örneği
 app = create_app()

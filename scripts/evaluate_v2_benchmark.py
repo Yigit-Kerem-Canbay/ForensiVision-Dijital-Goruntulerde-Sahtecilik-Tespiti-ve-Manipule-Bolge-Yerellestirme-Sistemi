@@ -131,6 +131,8 @@ def run_benchmark(
     real_world_dir: Path = Path("data/real_world_test"),
     output_json: Path = Path("data/output/v2_benchmark_report.json"),
 ) -> dict[str, Any]:
+    """ForensiVision v2 modelini ve hibrit hattını sızıntısız test kümesi üzerinde değerlendirir."""
+    # Çalışma cihazını belirle ve v2 ağ mimarisini ağırlıklarıyla birlikte yükle
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"🚀 ForensiVision v2 Değerlendirme Motoru Başlatıldı (Cihaz: {device})", flush=True)
 
@@ -175,6 +177,7 @@ def run_benchmark(
         fmt: {"total": 0, "pure_correct": 0, "hybrid_correct": 0} for fmt in formats_to_test
     }
 
+    # Her kategori ve format kombinasyonu için saf DL ve hibrit tahminleri karşılaştır
     t0 = time.time()
     for cat_name, rows in test_buckets.items():
         pure_correct = 0
@@ -248,6 +251,7 @@ def run_benchmark(
                 "clean_specificity_pct": round(100.0 * rw_clean_correct / len(rw_files), 2),
             }
 
+    # Format bazlı doğruluk özetlerini hesapla ve JSON raporunu diske kaydet
     format_summary = {
         fmt: {
             "total": st["total"],
@@ -276,6 +280,7 @@ def run_benchmark(
 
 
 def main() -> None:
+    """Komut satırı parametrelerini okuyarak v2 benchmark değerlendirmesini başlatır."""
     parser = argparse.ArgumentParser(description="ForensiVision v2 Sızıntısız ve Format-Bağımsız Benchmark")
     parser.add_argument("--weights", type=str, default="models/v2_pilot/forensivision_v2_best.pt", help="Eğitilmiş .pt model yolu")
     parser.add_argument("--manifest", type=str, default="data/manifests/forensivision_v2_manifest.csv", help="v2 manifest CSV yolu")

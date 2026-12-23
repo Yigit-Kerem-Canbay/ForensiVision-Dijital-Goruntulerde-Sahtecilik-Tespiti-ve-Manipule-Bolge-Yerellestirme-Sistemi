@@ -56,6 +56,7 @@ def generate_scenario_high_noise(
     patch += np.random.normal(0, 16.0, patch.shape)
     patch = np.clip(patch, 0, 255).astype(np.uint8)
 
+    # Bileşik görüntüyü ve ikili gerçek zemin maskesini hazırla
     spliced = bg.copy()
     spliced[y1:y2, x1:x2] = patch
 
@@ -108,16 +109,19 @@ def generate_scenario_subtle_noise(
     h, w = size
     np.random.seed(123)
 
+    # Düşük gürültülü arka plan oluştur (sigma=3.0)
     bg = np.ones((h, w, 3), dtype=np.float32) * 180
     bg += np.random.normal(0, 3.0, bg.shape)
     bg = np.clip(bg, 0, 255).astype(np.uint8)
 
+    # Hedef bölgeye farklı gürültü seviyesine sahip yama ekle (sigma=6.0)
     box = (100, 220, 100, 220)
     y1, y2, x1, x2 = box
     patch = np.ones((y2 - y1, x2 - x1, 3), dtype=np.float32) * 110
     patch += np.random.normal(0, 6.0, patch.shape)
     patch = np.clip(patch, 0, 255).astype(np.uint8)
 
+    # Bileşik görüntüyü ve ikili gerçek zemin maskesini hazırla
     spliced = bg.copy()
     spliced[y1:y2, x1:x2] = patch
 
@@ -128,6 +132,7 @@ def generate_scenario_subtle_noise(
 
 
 def _format_metrics_line(name: str, m: Any) -> str:
+    """Bir değerlendirme sonucu nesnesini okunabilir tek satırlık metrik özetine dönüştürür."""
     return (
         f"{name:<20} | P: {m.precision*100:5.2f}% | R: {m.recall*100:5.2f}% | "
         f"F1: {m.f1_score*100:5.2f}% | IoU: {m.iou*100:5.2f}% | "
@@ -177,6 +182,7 @@ def build_comparison_board(
 
 
 def run_experiment() -> None:
+    """Tüm sentetik Splicing senaryolarını çalıştırır, metrikleri yazdırır ve panoyu kaydeder."""
     print("=" * 80)
     print("ForensiVision — Aşama 4: Image Splicing Analiz ve Doğrulama Deneyleri")
     print("=" * 80)
@@ -198,6 +204,7 @@ def run_experiment() -> None:
 
     primary_board: np.ndarray | None = None
 
+    # Tüm senaryoları sırayla analiz et ve karşılaştırmalı metrikleri yazdır
     for idx, (title, (img, gt, box)) in enumerate(scenarios, 1):
         print(f"\n[{idx}] {title}")
         print(f"    - Görüntü Boyutu: {img.shape[:2]}, Eklenen Bölge: {box}")
@@ -230,6 +237,7 @@ def run_experiment() -> None:
                 overlay=overlay,
             )
 
+    # İlk senaryoya ait 8 panelli adli karşılaştırma görselini diske kaydet
     output_dir = Path("data/output")
     output_dir.mkdir(parents=True, exist_ok=True)
     if primary_board is not None:

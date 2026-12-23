@@ -20,7 +20,9 @@ from forensivision.copy_move.detector import (
 
 
 def extract_cached_data(samples):
+    """Örnek listesindeki tüm görüntüler için SIFT anahtar noktalarını ve tanımlayıcılarını çıkarır."""
     cached = []
+    # SIFT dedektörünü optimize edilmiş kontrast ve kenar eşikleriyle oluştur
     sift = cv2.SIFT_create(contrastThreshold=0.03, edgeThreshold=12)
     for s in samples:
         img = _safe_read_image(s.image_path)
@@ -33,6 +35,7 @@ def extract_cached_data(samples):
 
 
 def test_combination(cached_list, ratio, spatial_dist, eps, support_ratio, min_inliers):
+    """Önceden çıkarılmış SIFT özellikleri üzerinde verilen parametre kombinasyonunu test eder."""
     bf = cv2.BFMatcher(cv2.NORM_L2)
     flagged_count = 0
 
@@ -46,6 +49,7 @@ def test_combination(cached_list, ratio, spatial_dist, eps, support_ratio, min_i
         candidate_pairs = []
         seen = set()
 
+        # Öz-eşlemeleri önlemek için uzamsal mesafe filtresi ve Lowe oran testini uygula
         for i, m_l in enumerate(raw_matches):
             p_q = np.array(kp[i].pt, dtype=np.float32)
             non_local = []
@@ -65,6 +69,7 @@ def test_combination(cached_list, ratio, spatial_dist, eps, support_ratio, min_i
         if len(candidate_pairs) < min_inliers:
             continue
 
+        # Aday çiftler üzerinden RANSAC ile 2B afin dönüşüm doğrulaması yap
         pts_src = np.float32([kp[p[0]].pt for p in candidate_pairs])
         pts_dst = np.float32([kp[p[1]].pt for p in candidate_pairs])
 
@@ -80,6 +85,7 @@ def test_combination(cached_list, ratio, spatial_dist, eps, support_ratio, min_i
         inlier_src = pts_src[inliers_mask]
         inlier_dst = pts_dst[inliers_mask]
 
+        # Eşleşme orta noktalarını DBSCAN ile kümeleyerek baskın bölge tutarlılığını kontrol et
         midpoints = (inlier_src + inlier_dst) / 2.0
         db = DBSCAN(eps=eps, min_samples=3).fit(midpoints)
         valid_labels = [l for l in np.unique(db.labels_) if l != -1]
@@ -91,7 +97,7 @@ def test_combination(cached_list, ratio, spatial_dist, eps, support_ratio, min_i
         ratio_in_dom = dominant_size / num_inl
 
         if dominant_size >= min_inliers and ratio_in_dom >= support_ratio:
-            # Unique spatial points check
+            # Tekil uzamsal nokta sayısını kontrol ederek yığılmış sahte eşleşmeleri ele
             best_l = max(valid_labels, key=lambda l: np.sum(db.labels_ == l))
             u_src = _count_unique_spatial_points(inlier_src[db.labels_ == best_l], tolerance=6.0)
             u_dst = _count_unique_spatial_points(inlier_dst[db.labels_ == best_l], tolerance=6.0)
@@ -102,6 +108,7 @@ def test_combination(cached_list, ratio, spatial_dist, eps, support_ratio, min_i
 
 
 def main():
+    """Örnek kümelerini yükler, SIFT özniteliklerini önbelleğe alır ve ızgara aramasıyla en iyi parametreleri bulur."""
     print("Örnekler taranıyor...")
     cmfd = CoMoFoDDataset("data/raw/comofod")
     clean_samples = [s for s in cmfd if s.is_authentic()][:50]
@@ -125,26 +132,28 @@ def main():
     best_score = -1.0
     best_combo = None
 
+    # Tüm parametre kombinasyonları için ızgara aramasını başlat
     for r in ratios:
         for dist in spatial_dists:
             for eps in cluster_eps_list:
                 for sup in support_ratios:
                     for min_inl in min_inliers_list:
-                        # Clean
+                        # Temiz görüntülerde yanlış alarm oranını kontrol et (%88 altı elenir)
                         c_flagged = test_combination(clean_cached, r, dist, eps, sup, min_inl)
                         clean_acc = ((len(clean_cached) - c_flagged) / len(clean_cached)) * 100.0
 
                         if clean_acc < 88.0:
                             continue
 
-                        # CoMoFoD
+                        # CoMoFoD manipüle örnekleri üzerindeki yakalama başarısını ölç
                         cm_det = test_combination(cmfd_cached, r, dist, eps, sup, min_inl)
                         cm_acc = (cm_det / len(cmfd_cached)) * 100.0
 
-                        # DEFACTO
+                        # DEFACTO manipüle örnekleri üzerindeki yakalama başarısını ölç
                         df_det = test_combination(df_cached, r, dist, eps, sup, min_inl)
                         df_acc = (df_det / len(df_cached)) * 100.0
 
+                        # Temiz başarıyı 2x ağırlıklandıran bileşik optimizasyon skorunu hesapla
                         score = (clean_acc * 2.0) + cm_acc + df_acc
                         print(
                             f"Ratio={r:.2f}, Dist={dist:4.1f}, EPS={eps:4.1f}, Sup={sup:.2f}, MinInl={min_inl} "

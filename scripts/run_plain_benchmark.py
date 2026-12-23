@@ -32,6 +32,7 @@ def evaluate_copy_move(
     dirty_samples: list,
     output_dir: Path,
 ) -> dict:
+    """500 temiz ve 500 manipüle görüntü üzerinde Copy-Move dedektörünün başarımını ölçer."""
     print("\n" + "=" * 65)
     print("1. BÖLÜM: COPY-MOVE (KOPYALA-KAYDIR) ANALİZİ BAŞLIYOR")
     print(f"Toplam Test: {len(clean_samples)} Temiz + {len(dirty_samples)} Kirli = {len(clean_samples) + len(dirty_samples)} Görsel")
@@ -169,6 +170,7 @@ def evaluate_splicing(
     dirty_samples: list,
     output_dir: Path,
 ) -> dict:
+    """500 temiz ve 500 manipüle görüntü üzerinde Splicing dedektörünün başarımını ve kategori dağılımını ölçer."""
     print("\n" + "=" * 65)
     print("2. BÖLÜM: IMAGE SPLICING (GÖRÜNTÜ EKLEME) ANALİZİ BAŞLIYOR")
     print(f"Toplam Test: {len(clean_samples)} Temiz + {len(dirty_samples)} Kirli = {len(clean_samples) + len(dirty_samples)} Görsel")
@@ -330,6 +332,7 @@ def evaluate_splicing(
 
 
 def main():
+    """CoMoFoD ve DEFACTO örneklerini seçer, Copy-Move/Splicing testlerini yürütür ve raporu kaydeder."""
     out_dir = Path("data/output/experiments/plain_benchmark_500_500")
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -368,6 +371,7 @@ def main():
     }
 
     def _numpy_json_default(obj):
+        """NumPy sayısal ve dizi türlerini JSON uyumlu Python tiplerine dönüştürür."""
         if isinstance(obj, (np.integer, np.int64, np.int32)):
             return int(obj)
         elif isinstance(obj, (np.floating, np.float64, np.float32)):

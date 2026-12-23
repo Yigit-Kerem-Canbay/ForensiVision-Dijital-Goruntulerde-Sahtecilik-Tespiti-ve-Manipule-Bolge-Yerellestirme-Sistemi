@@ -1,12 +1,20 @@
+/**
+ * ForensiVision V5 Canlı Tarama İlerleme (ScanProgress) Bileşeni.
+ *
+ * SSE akışından gelen adım bilgilerini kullanarak görsel üzerinde tarama
+ * çizgisi animasyonu, ilerleme yüzdesi ve 4 aşamalı durum göstergesi sunar.
+ */
 import { Loader2, CheckCircle2, Radio } from 'lucide-react';
 import type { ProgressEvent } from '../types';
 
+/** ScanProgress bileşeni özellik sözleşmesi. */
 interface ScanProgressProps {
   previewUrl: string;
   filename: string;
   progress: ProgressEvent | null;
 }
 
+// Kullanıcıya gösterilen dört temel analiz aşaması
 const STAGES = [
   'EXIF üst verisi & yönlendirme',
   '3-akışlı derin özellik çıkarımı',
@@ -14,7 +22,11 @@ const STAGES = [
   'Hann birleştirme & karar',
 ];
 
+/**
+ * Devam eden adli analiz sürecini canlı ilerleme görselleştirmesiyle gösterir.
+ */
 export function ScanProgress({ previewUrl, filename, progress }: ScanProgressProps) {
+  // Adım oranından yüzde ilerlemeyi ve aktif aşama indeksini türet
   const step = progress?.step ?? 0;
   const total = progress?.total ?? 6;
   const pct = total > 0 ? Math.min(100, Math.round((step / total) * 100)) : 12;
@@ -22,6 +34,7 @@ export function ScanProgress({ previewUrl, filename, progress }: ScanProgressPro
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 rounded-2xl border border-cyan-500/30 bg-slate-900/65 p-6 shadow-[0_0_50px_rgba(6,182,212,0.12)] backdrop-blur-xl">
+      {/* Üst başlık ve anlık yüzde rozeti */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <Radio className="h-4 w-4 animate-pulse text-cyan-400" />

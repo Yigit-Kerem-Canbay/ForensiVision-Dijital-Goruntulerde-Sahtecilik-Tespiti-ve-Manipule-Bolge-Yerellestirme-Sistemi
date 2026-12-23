@@ -40,6 +40,7 @@ sift_cfg = CopyMoveConfig(
 
 
 def safe_read_image(path: Path) -> np.ndarray | None:
+    """Dosya yolundaki görüntüyü Unicode karakter uyumlu şekilde BGR formatında okur."""
     try:
         with open(path, "rb") as f:
             buf = f.read()
@@ -49,6 +50,7 @@ def safe_read_image(path: Path) -> np.ndarray | None:
 
 
 def safe_read_mask(path: Path) -> np.ndarray | None:
+    """Dosya yolundaki doğruluk maskesini gri tonlamalı olarak okur."""
     try:
         with open(path, "rb") as f:
             buf = f.read()
@@ -160,6 +162,7 @@ def run_hybrid_inference(session, img_bgr: np.ndarray):
 
 
 def test_samples(name: str, samples: list, is_clean: bool, session, limit: int = 200):
+    """Verilen örnek kümesi üzerinde eski ham DL, akıllı DL ve hibrit füzyon doğruluklarını ölçer."""
     print(f"\n---> Test Ediliyor: {name} ({min(limit, len(samples))} Görsel) ...", flush=True)
     
     old_correct = 0
@@ -214,11 +217,12 @@ def test_samples(name: str, samples: list, is_clean: bool, session, limit: int =
 
 
 def main():
+    """ONNX oturumunu başlatır, 4 veri kümesini hazırlar ve hibrit füzyon doğrulamasını çalıştırır."""
     print("=" * 70)
     print("FORENSIVISION: HİBRİT FÜZYON DOĞRULAMA DENEYİ")
     print("=" * 70)
 
-    # ONNX Session
+    # ONNX Runtime çıkarım oturumunu 12 iş parçacığı ve tam grafik optimizasyonuyla başlat
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 12
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL

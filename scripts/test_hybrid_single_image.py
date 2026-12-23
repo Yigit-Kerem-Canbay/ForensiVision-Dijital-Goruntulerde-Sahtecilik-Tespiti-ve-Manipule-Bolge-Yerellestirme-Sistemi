@@ -26,6 +26,7 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def analyze_and_visualize(image_path: Path):
+    """Tek bir görüntüyü hibrit füzyon motoruyla analiz eder, metrikleri yazdırır ve 3 panelli görsel kaydeder."""
     print("\n" + "=" * 70)
     print(f"İNCELEME BAŞLATILIYOR: {image_path.name}")
     print("=" * 70)
@@ -88,6 +89,7 @@ def analyze_and_visualize(image_path: Path):
 
 
 def main():
+    """Komut satırından verilen görseli veya varsayılan 4 kategori örneğini analiz eder."""
     parser = argparse.ArgumentParser(description="ForensiVision Hibrit Füzyon Tekil Görsel Analizi")
     parser.add_argument("image_path", nargs="?", default=None, help="İncelenecek görselin dosya yolu")
     args = parser.parse_args()

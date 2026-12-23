@@ -117,6 +117,7 @@ class ForensiVisionFusionDetector:
     """ForensiVision Hibrit Füzyon Tespit Sınıfı."""
 
     def __init__(self, config: FusionConfig | None = None):
+        """Hibrit füzyon dedektörünü verilen yapılandırmayla başlatır ve ONNX oturumunu yükler."""
         self.config = config or FusionConfig()
         self.session = None
         self._init_model()
@@ -149,6 +150,7 @@ class ForensiVisionFusionDetector:
         # -------------------------------------------------------------
         # 1. KADEME: DERİN ÖĞRENME (ResNet-34 U-Net) ÇIKARIMI
         # -------------------------------------------------------------
+        # Görseli 256x256 RGB'ye ölçekleyip ImageNet istatistikleriyle normalize et ve ONNX çıkarımı yap
         img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
         img_res = cv2.resize(img_rgb, (256, 256), interpolation=cv2.INTER_AREA)
         norm = ((img_res.astype(np.float32) / 255.0) - self.mean) / self.std
@@ -221,6 +223,7 @@ class ForensiVisionFusionDetector:
         # -------------------------------------------------------------
         # 3. KADEME: FÜZYON BİRLEŞTİRME VE NİHAİ KARAR
         # -------------------------------------------------------------
+        # Seçilen karar türüne göre maskeleri birleştir ve genel güven skorunu hesapla
         is_tampered = dl_flagged or sift_flagged
 
         # Maskeleri birleştir (Bitwise OR)
@@ -271,6 +274,7 @@ class ForensiVisionFusionDetector:
         )
 
     def _load_image(self, image: Union[np.ndarray, Path, str]) -> np.ndarray:
+        """NumPy dizisi veya dosya yolundan BGR uint8 görüntü yükler (Unicode yolları destekler)."""
         if isinstance(image, np.ndarray):
             return image
 

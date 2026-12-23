@@ -30,6 +30,7 @@ from forensivision.models.forensivision_v2 import ForensiVisionV2Output
 def extract_boundary_target(mask_target: torch.Tensor, kernel_size: int = 5) -> torch.Tensor:
     """İkili doğruluk maskesinden (B, 1, H, W) morfolojik sınır bandını çıkarır."""
     pad = kernel_size // 2
+    # Morfolojik gradyan (dilate - erode) ile yalnızca manipülasyon geçiş sınırlarını izole et
     dilated = F.max_pool2d(mask_target, kernel_size=kernel_size, stride=1, padding=pad)
     eroded = -F.max_pool2d(-mask_target, kernel_size=kernel_size, stride=1, padding=pad)
     boundary = (dilated - eroded).clamp(0.0, 1.0)
@@ -47,6 +48,7 @@ class ForensiVisionV2Loss(nn.Module):
         w_cls: float = 0.8,
         clean_fp_penalty: float = 0.5,
     ) -> None:
+        """Çok görevli kayıp ağırlıklarını ve temiz görüntü FP cezasını başlatır."""
         super().__init__()
         self.w_seg = w_seg
         self.w_edge = w_edge
@@ -93,7 +95,11 @@ class ForensiVisionV2Loss(nn.Module):
             cls_target: (B, 1) veya (B,) görüntü seviyesi etiket (0: Temiz, 1: Kirli).
             has_valid_mask: (B,) bool/float tensör. Maskesi olan tüm örnekler için 1.0.
             pixel_valid_mask: (B, 1, H, W) [0.0, 1.0] letterbox dolgu olmayan gerçek görüntü alanı.
+
+        Returns:
+            (total_loss, metrics): Geri yayılım için skaler toplam kayıp ve izleme metrikleri sözlüğü.
         """
+        # Örnek ve piksel geçerlilik maskelerini hazırla (letterbox dolgu alanlarını kayıptan dışla)
         b = mask_target.shape[0]
         cls_target_2d = cls_target.view(b, 1).float()
         if has_valid_mask is None:
@@ -151,6 +157,7 @@ class ForensiVisionV2Loss(nn.Module):
         # 4. Görüntü Seviyesi Sınıflandırma Kaybı (Temiz vs Kirli)
         loss_cls = F.binary_cross_entropy_with_logits(outputs.cls_logits, cls_target_2d)
 
+        # Dört görev kaybını yapılandırılmış ağırlıklarla birleştir
         total_loss = (
             self.w_seg * loss_seg
             + self.w_edge * loss_edge

@@ -124,6 +124,7 @@ def _validate_and_prepare_image(image: Any) -> tuple[np.ndarray, tuple[int, int]
         ValueError: Girdi None, boş dizi veya desteklenmeyen boyut/kanal içeriyorsa.
         TypeError: Girdi NumPy dizisi değilse veya sayısal değilse.
     """
+    # Temel tip, boşluk ve sayısal format doğrulamaları
     if image is None:
         raise ValueError("Girdi görüntüsü (image) None olamaz.")
 
@@ -136,6 +137,7 @@ def _validate_and_prepare_image(image: Any) -> tuple[np.ndarray, tuple[int, int]
     if not np.issubdtype(image.dtype, np.number):
         raise TypeError(f"Görüntü sayısal veri tipinde olmalıdır; alınan tip: {image.dtype}")
 
+    # 2D gri seviye görüntüyü uint8 aralığına normalize et
     if image.ndim == 2:
         h, w = image.shape
         if image.dtype != np.uint8:
@@ -144,6 +146,7 @@ def _validate_and_prepare_image(image: Any) -> tuple[np.ndarray, tuple[int, int]
             gray = image.copy()
         return gray, (h, w)
 
+    # 3D renkli görüntünün kanal sayısını doğrula ve gri seviyeye dönüştür
     if image.ndim == 3:
         h, w, c = image.shape
         if c not in (3, 4):
@@ -245,6 +248,7 @@ def _apply_spatial_clustering(
         }
         return empty_pts, empty_pts, diag, False
 
+    # Kaynak ve hedef orta noktaları üzerinde DBSCAN kümelemesi çalıştır
     midpoints = (pts_src + pts_dst) / 2.0
     db = DBSCAN(eps=config.cluster_eps_px, min_samples=config.cluster_min_samples)
     labels = db.fit_predict(midpoints)
@@ -266,6 +270,7 @@ def _apply_spatial_clustering(
     meets_min_inliers = dominant_cluster_size >= config.min_inliers
     meets_support_ratio = cluster_support_ratio >= config.cluster_min_support_ratio
 
+    # Koruma aktifse eşik koşullarını denetle; kapalıysa yalnızca teşhis istatistiklerini döndür
     if config.spatial_cluster_guard:
         if meets_min_inliers and meets_support_ratio:
             cluster_indices = np.where(labels == dominant_cluster_id)[0]

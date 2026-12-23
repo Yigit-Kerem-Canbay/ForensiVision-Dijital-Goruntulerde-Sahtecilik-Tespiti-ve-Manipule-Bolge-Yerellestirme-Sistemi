@@ -26,9 +26,11 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
+# Windows konsolunda Türkçe karakterlerin bozulmaması için UTF-8 çıktıyı zorla
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
+# Proje, veri seti, çıktı ve ONNX model yollarını tanımla
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_ROOT = Path("C:/Users/yigit/Desktop/Sayısal Görünntü İşleme Veri Seti")
 OUTPUT_DIR = PROJECT_ROOT / "data" / "output" / "experiments" / "deep_learning_12k_benchmark"
@@ -38,6 +40,7 @@ MODEL_PATH = PROJECT_ROOT / "models" / "forensivision_model.onnx"
 
 
 def safe_read_image(path: Path) -> np.ndarray | None:
+    """Dosya yolundaki görüntüyü Unicode karakter uyumlu şekilde BGR formatında okur."""
     try:
         with open(path, "rb") as f:
             buf = f.read()
@@ -48,6 +51,7 @@ def safe_read_image(path: Path) -> np.ndarray | None:
 
 
 def safe_read_mask(path: Path) -> np.ndarray | None:
+    """Dosya yolundaki doğruluk maskesini tek kanallı gri tonlamalı olarak okur."""
     try:
         with open(path, "rb") as f:
             buf = f.read()
@@ -59,6 +63,7 @@ def safe_read_mask(path: Path) -> np.ndarray | None:
 
 @dataclass
 class BenchmarkItem:
+    """Benchmark değerlendirmesinde kullanılacak tekil görüntü ve maske kaydını temsil eder."""
     image_path: Path
     mask_path: Path | None
     is_tampered: bool
@@ -66,6 +71,7 @@ class BenchmarkItem:
 
 
 def scan_dataset_samples(seed: int = 42):
+    """CoMoFoD ve DEFACTO veri setlerini tarayarak 6 adet 2.000'er görsellik dengeli deney kümesi oluşturur."""
     print("Veri setleri taranıyor ve 6 deney kümesi hazırlanıyor...", flush=True)
     rng = np.random.RandomState(seed)
 
@@ -170,6 +176,7 @@ def scan_dataset_samples(seed: int = 42):
 
 
 def run_benchmark_suite(session, suite_key, samples, veri_seti, manip_turu, durum, batch_size=16):
+    """Belirtilen deney kümesini ONNX modeliyle toplu (batch) işleyerek doğruluk ve IoU metriklerini hesaplar."""
     print(f"\n" + "=" * 75)
     print(f"BAŞLATILIYOR: {veri_seti} - {manip_turu} ({durum}) | {len(samples)} Görsel")
     print("=" * 75, flush=True)
@@ -300,6 +307,7 @@ def run_benchmark_suite(session, suite_key, samples, veri_seti, manip_turu, duru
 
 
 def main():
+    """ONNX oturumunu başlatır, 6 deney kümesini yürütür ve JSON/Markdown raporlarını üretir."""
     print("=" * 80)
     print("FORENSIVISION 12.000 GÖRSEL 'ALTIN DENGE' BÜYÜK MODEL TEST MOTORU")
     print(f"Model: {MODEL_PATH}")
@@ -341,6 +349,7 @@ def main():
 
 
 def generate_markdown_report(results, total_time_min, md_path: Path):
+    """Benchmark sonuçlarından özet tablo ve deney bazlı analizler içeren Markdown raporu oluşturur."""
     lines = [
         "# 🛡️ FORENSIVISION YENİ DERİN ÖĞRENME MODELİ 12.000 GÖRSEL BÜYÜK ADLİ TEST RAPORU",
         "",

@@ -66,6 +66,7 @@ class ForensiVisionV2Pipeline:
         device: str | torch.device = "cpu",
         input_size: int = 512,
     ) -> None:
+        """Çift ölçekli derin model, meta-sınıflandırıcı ve klasik Copy-Move dedektörlerini başlatır."""
         self.device = torch.device(device)
         self.input_size = input_size
         self.model = model.to(self.device).eval() if model is not None else None
@@ -79,6 +80,7 @@ class ForensiVisionV2Pipeline:
         )
 
     def _bgr_to_tensor(self, img_bgr: np.ndarray) -> torch.Tensor:
+        """BGR uint8 görüntüyü [0, 1] RGB (1, 3, H, W) tensörüne dönüştürür."""
         rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
         tensor = torch.from_numpy(rgb).permute(2, 0, 1).unsqueeze(0).to(self.device)
         return tensor
@@ -228,6 +230,7 @@ class ForensiVisionV2Pipeline:
         grad_mag = np.hypot(gx, gy)
         texture_entropy = float(np.clip(grad_mag.mean() / 40.0, 0.0, 2.0))
 
+        # 16 boyutlu adli kanıt vektörünü bir araya getir
         feat_vec = np.array(
             [
                 cls_prob_global,
@@ -263,12 +266,13 @@ class ForensiVisionV2Pipeline:
 
     def predict(self, image_bgr: np.ndarray) -> ForensiVisionV2Prediction:
         """Görüntünün Temiz mi Kirli mi olduğunu ve manipüle piksel maskesini döndürür."""
+        # 16 adli kanıtı çıkar ve meta-sınıflandırıcı üzerinden nihai olasılığı hesapla
         ev = self.extract_evidence(image_bgr)
         prob = float(self.meta_classifier.predict_proba(ev.features))
         thresh = float(self.meta_classifier.decision_threshold)
         is_tampered = bool(prob >= thresh)
 
-        # Temiz kararda maskeyi tamamen sıfırla (yanlış piksel boyama koruması)
+        # Temiz kararda maskeyi tamamen sıfırla (yanlış piksel boyama koruması / Zero-FP Clean Mask Gating)
         final_mask = ev.combined_mask if is_tampered else np.zeros_like(ev.combined_mask)
 
         return ForensiVisionV2Prediction(

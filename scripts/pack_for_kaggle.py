@@ -21,6 +21,7 @@ from pathlib import Path
 
 
 def find_source_dir() -> Path:
+    """Masaüstündeki kaynak veri seti klasörünü otomatik olarak tespit eder."""
     desktop = Path("C:/Users/yigit/Desktop")
     for p in desktop.iterdir():
         if p.is_dir() and ("görünntü" in p.name.lower() or "grnnt" in p.name.lower()):
@@ -33,6 +34,7 @@ def find_source_dir() -> Path:
 
 
 def zip_subfolder(source_folder: Path, output_zip_path: Path, title: str):
+    """Belirtilen alt klasörü sıkıştırmasız ZIP_STORED modunda tek bir arşive paketler."""
     print(f"\n=======================================================")
     print(f"PAKETLENİYOR: {title}")
     print(f"Kaynak : {source_folder}")
@@ -56,6 +58,7 @@ def zip_subfolder(source_folder: Path, output_zip_path: Path, title: str):
 
     output_zip_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Zip64 desteğiyle orijinal piksel verisini bozmadan hızlı paketleme yap
     written_bytes = 0
     with zipfile.ZipFile(
         output_zip_path,
@@ -80,6 +83,7 @@ def zip_subfolder(source_folder: Path, output_zip_path: Path, title: str):
 
 
 def main():
+    """CoMoFoD, DEFACTO Copy-Move ve DEFACTO Splicing veri setlerini Kaggle yüklemesi için paketler."""
     source_root = find_source_dir()
     output_dir = Path("C:/Users/yigit/Desktop/kaggle_upload")
     output_dir.mkdir(parents=True, exist_ok=True)

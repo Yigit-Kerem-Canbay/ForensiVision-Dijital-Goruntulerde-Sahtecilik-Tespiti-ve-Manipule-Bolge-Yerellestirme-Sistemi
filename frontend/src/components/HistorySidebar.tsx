@@ -1,6 +1,13 @@
+/**
+ * ForensiVision V5 Geçmiş Analizler Kenar Çubuğu (HistorySidebar) Bileşeni.
+ *
+ * SQLite veritabanında saklanan geçmiş analiz kayıtlarını küçük önizleme,
+ * olasılık skoru, karar rozeti ve silme eylemiyle listeler.
+ */
 import { Clock, Trash2, Image as ImageIcon } from 'lucide-react';
 import type { AnalysisRecord, VerdictType } from '../types';
 
+/** HistorySidebar bileşeni özellik sözleşmesi. */
 interface HistorySidebarProps {
   items: AnalysisRecord[];
   activeId: string | null;
@@ -9,18 +16,21 @@ interface HistorySidebarProps {
   onDelete: (recordId: string) => void;
 }
 
+// Karar türüne göre küçük önizleme üzerindeki durum noktası renkleri
 const VERDICT_DOT: Record<VerdictType, string> = {
   clean: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
   suspicious: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
   tampered: 'bg-rose-400 shadow-[0_0_8px_#fb7185]',
 };
 
+// Karar türüne göre kısa Türkçe etiketler
 const VERDICT_SHORT: Record<VerdictType, string> = {
   clean: 'Temiz',
   suspicious: 'Şüpheli',
   tampered: 'Manipülasyon',
 };
 
+/** ISO-8601 tarih dizesini Türkçe kısa gün/ay ve saat biçimine çevirir. */
 function formatTime(iso: string): string {
   try {
     const d = new Date(iso);
@@ -35,6 +45,9 @@ function formatTime(iso: string): string {
   }
 }
 
+/**
+ * Geçmiş analiz kayıtlarını kaydırılabilir bir kenar çubuğunda listeler.
+ */
 export function HistorySidebar({
   items,
   activeId,
@@ -44,6 +57,7 @@ export function HistorySidebar({
 }: HistorySidebarProps) {
   return (
     <aside className="no-print flex h-full w-full flex-col border-r border-slate-800/80 bg-slate-950/60 backdrop-blur-xl lg:w-72 xl:w-80">
+      {/* Kenar çubuğu başlığı ve toplam kayıt sayacı */}
       <div className="flex items-center justify-between border-b border-slate-800/70 px-4 py-3">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
           <Clock className="h-3.5 w-3.5 text-cyan-400" />
@@ -54,6 +68,7 @@ export function HistorySidebar({
         </span>
       </div>
 
+      {/* Kayıt listesi: yükleme iskeleti, boş durum veya seçilebilir analiz kartları */}
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {loading && items.length === 0 ? (
           <div className="space-y-2">

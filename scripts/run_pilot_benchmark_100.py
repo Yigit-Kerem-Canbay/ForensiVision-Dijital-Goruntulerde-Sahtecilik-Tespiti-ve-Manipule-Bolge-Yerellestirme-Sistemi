@@ -36,6 +36,7 @@ from forensivision.splicing import SplicingConfig, detect_splicing
 
 
 def evaluate_copy_move_suite(samples: list[DatasetSample], cfg: CopyMoveConfig, title: str, is_clean: bool = False):
+    """Verilen örnek kümesi üzerinde Copy-Move dedektörünü çalıştırır ve piksel/görüntü metriklerini döner."""
     print(f"\n>>> {title.upper()} ({len(samples)} Görsel)...")
     t0 = time.perf_counter()
 
@@ -59,7 +60,7 @@ def evaluate_copy_move_suite(samples: list[DatasetSample], cfg: CopyMoveConfig, 
             flagged += 1
 
         if not is_clean:
-            # Load ground truth mask
+            # Gerçek zemin (ground-truth) maskesini yükle (kaynak+hedef veya tekil maske)
             mask_path = s.mask_path or s.target_mask_path or s.source_mask_path
             if (
                 s.target_mask_path
@@ -91,7 +92,7 @@ def evaluate_copy_move_suite(samples: list[DatasetSample], cfg: CopyMoveConfig, 
             total_fp += fp
             total_fn += fn
 
-            # Attack type grouping
+            # Saldırı türüne (JPEG, Blur, Noise vb.) göre sonuçları grupla
             var = s.variant or "clean"
             atk_group = var.split("_")[0] if "_" in var else var
             attack_stats.setdefault(atk_group, {"count": 0, "detected": 0, "tp": 0, "fp": 0})
@@ -149,6 +150,7 @@ def evaluate_copy_move_suite(samples: list[DatasetSample], cfg: CopyMoveConfig, 
 
 
 def evaluate_splicing_suite(samples: list[DatasetSample], cfg: SplicingConfig, title: str, is_clean: bool = False):
+    """Verilen örnek kümesi üzerinde Splicing dedektörünü çalıştırır ve kategori kırılımlı metrikleri döner."""
     print(f"\n>>> {title.upper()} ({len(samples)} Görsel)...")
     t0 = time.perf_counter()
 
@@ -246,6 +248,7 @@ def evaluate_splicing_suite(samples: list[DatasetSample], cfg: SplicingConfig, t
 
 
 def main():
+    """100'er örneklik pilot kümeleri hazırlar, 6 deneyi yürütür ve sonuçları JSON dosyasına kaydeder."""
     out_dir = PROJECT_ROOT / "data" / "output" / "experiments" / "pilot_benchmark_100"
     out_dir.mkdir(parents=True, exist_ok=True)
 

@@ -36,6 +36,7 @@ def _read_model_source() -> str:
 
 
 def build_cell_2_setup() -> str:
+    """Donanım kurulumu ve ForensiVisionV2Net model kaynağını içeren 2. hücreyi oluşturur."""
     model_src = _read_model_source()
     setup_header = """# 1. Donanım, Ortam ve ForensiVisionV2Net Mimarisi
 import os
@@ -862,6 +863,7 @@ print(f'\\n💾 Rapor kaydedildi: {REPORT_PATH}', flush=True)
 
 
 def to_nb_cell(cell_type: str, source_text: str) -> dict:
+    """Verilen metni belirtilen türde ('code' veya 'markdown') Jupyter hücresine dönüştürür."""
     lines = [ln + "\n" for ln in source_text.splitlines()]
     if lines:
         lines[-1] = lines[-1].rstrip("\n")
@@ -877,6 +879,7 @@ def to_nb_cell(cell_type: str, source_text: str) -> dict:
 
 
 def main() -> None:
+    """V4 ~192K sıfır-sızıntılı mega benchmark notebook'unu (.ipynb) derleyip diske yazar."""
     cells = [
         to_nb_cell("markdown", CELL_1_MD),
         to_nb_cell("code", build_cell_2_setup()),

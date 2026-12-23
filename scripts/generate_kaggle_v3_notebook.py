@@ -1135,9 +1135,11 @@ print(f'\\n💾 ForensiVision V3 Raporu kaydedildi: {cal_json_path}', flush=True
 
 
 def build_v3_notebook_file(out_path: str | Path = "notebooks/forensivision_v3_kaggle_training.ipynb") -> Path:
+    """Hücre bloklarını ve model kaynağını birleştirerek V3 Kaggle eğitim notebook'unu (.ipynb) oluşturur."""
     cell_5_full = _read_model_and_loss_source()
 
     def make_code_cell(src: str) -> dict:
+        """Ham Python kaynak metnini Jupyter kod hücresi sözlüğüne dönüştürür."""
         lines = [line + "\n" for line in src.strip().splitlines()]
         if lines:
             lines[-1] = lines[-1].rstrip("\n")
@@ -1150,6 +1152,7 @@ def build_v3_notebook_file(out_path: str | Path = "notebooks/forensivision_v3_ka
         }
 
     def make_md_cell(src: str) -> dict:
+        """Markdown metnini Jupyter açıklama hücresi sözlüğüne dönüştürür."""
         lines = [line + "\n" for line in src.strip().splitlines()]
         if lines:
             lines[-1] = lines[-1].rstrip("\n")

@@ -1,3 +1,10 @@
+/**
+ * ForensiVision V5 Etkileşimli Adli Görüntü İnceleyici (ForensicViewer) Bileşeni.
+ *
+ * Orijinal görsel, ısı haritası bindirmesi, ikili maske ve sürgülü karşılaştırma
+ * modları arasında geçiş yapılmasını ve çıktıların (PNG/JPG/JSON/Yazdır) dışa
+ * aktarılmasını sağlar.
+ */
 import { useRef, useState } from 'react';
 import {
   SplitSquareHorizontal,
@@ -11,19 +18,26 @@ import {
 } from 'lucide-react';
 import type { AnalysisRecord } from '../types';
 
+/** ForensicViewer bileşeni özellik sözleşmesi. */
 interface ForensicViewerProps {
   record: AnalysisRecord;
 }
 
+/** İnceleyicinin desteklediği dört görsel görünüm modu. */
 type ViewMode = 'compare' | 'heatmap' | 'mask' | 'original';
 
+/**
+ * Analiz edilen görselin manipülasyon haritalarını etkileşimli olarak görüntüler.
+ */
 export function ForensicViewer({ record }: ForensicViewerProps) {
+  // Görünüm modu, sürgü yüzdesi ve ısı haritası opaklık durumları
   const [mode, setMode] = useState<ViewMode>('compare');
   const [sliderPct, setSliderPct] = useState<number>(50);
   const [opacity, setOpacity] = useState<number>(78);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
 
+  // İşaretçi X koordinatını kapsayıcı genişliğine göre %0–100 aralığına dönüştürür
   const updateSliderFromClientX = (clientX: number) => {
     const el = containerRef.current;
     if (!el) return;
@@ -32,6 +46,7 @@ export function ForensicViewer({ record }: ForensicViewerProps) {
     setSliderPct(Math.max(0, Math.min(100, pct)));
   };
 
+  // Analiz kaydının tamamını formatlı JSON dosyası olarak indirir
   const handleDownloadJson = () => {
     const blob = new Blob([JSON.stringify(record, null, 2)], {
       type: 'application/json;charset=utf-8',
@@ -44,6 +59,7 @@ export function ForensicViewer({ record }: ForensicViewerProps) {
     URL.revokeObjectURL(url);
   };
 
+  // Üst araç çubuğundaki görünüm modu sekmeleri
   const modes: { id: ViewMode; label: string; icon: typeof Flame }[] = [
     { id: 'compare', label: 'Karşılaştırma', icon: SplitSquareHorizontal },
     { id: 'heatmap', label: 'Isı Haritası', icon: Flame },

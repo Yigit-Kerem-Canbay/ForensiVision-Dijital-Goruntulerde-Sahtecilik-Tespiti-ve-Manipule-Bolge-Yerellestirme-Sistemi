@@ -69,6 +69,7 @@ def smart_letterbox_to_square(
 
 
 def _to_tensors(img_sq: np.ndarray, valid_sq: np.ndarray) -> tuple[torch.Tensor, torch.Tensor]:
+    """Kare BGR görüntüyü ve geçerlilik maskesini normalize edilmiş PyTorch tensörlerine dönüştürür."""
     rgb = cv2.cvtColor(img_sq, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
     x_t = torch.from_numpy(rgb).permute(2, 0, 1).contiguous()
     v_t = torch.from_numpy((valid_sq > 127).astype(np.float32)).unsqueeze(0).contiguous()
@@ -120,6 +121,7 @@ def _summarize_variant(
     mtypes: np.ndarray,
     cal_th: float,
 ) -> dict[str, Any]:
+    """Kalibre edilmiş ve %90/%92/%95 temiz özgüllük eşiklerinde sınıf bazlı metrikleri özetler."""
     au_m = mtypes == "authentic"
     cm_m = mtypes == "copy_move"
     sp_m = mtypes == "splicing"
@@ -162,6 +164,8 @@ def run_multiscale_evaluation(
     input_size: int = 512,
     skip_native_roi: bool = False,
 ) -> dict[str, Any]:
+    """Gerçek dünya test kümesi üzerinde 3 ölçekli (Global + 2x2 Karo + 1:1 ROI) değerlendirmeyi çalıştırır."""
+    # Kalibrasyon eşiğini oku ve V3 model ağırlıklarını yükle
     cal_data = json.loads(calibration_json.read_text(encoding="utf-8"))
     cal_th = float(cal_data.get("dl_only_threshold", 0.3562))
 
@@ -282,6 +286,7 @@ def run_multiscale_evaluation(
             if (idx + 1) % 30 == 0 or (idx + 1) == len(items):
                 print(f"   ⏳ İlerleme: {idx + 1}/{len(items)} ({time.time() - t0:.1f} sn)", flush=True)
 
+    # Ölçek birleştirme varyantlarını değerlendir ve sonuç raporunu JSON olarak kaydet
     y_true = np.array([r["is_tampered"] for r in records], dtype=np.int32)
     mtypes = np.array([r["manip_type"] for r in records])
     s_g = np.array([r["s_global"] for r in records], dtype=np.float64)
@@ -318,6 +323,7 @@ def run_multiscale_evaluation(
 
 
 def main() -> None:
+    """Komut satırı argümanlarını ayrıştırır ve çok-ölçekli gerçek dünya değerlendirmesini başlatır."""
     parser = argparse.ArgumentParser(description="ForensiVision V3 Çok-Ölçekli Gerçek Dünya Testi")
     parser.add_argument("--base-dir", type=Path, default=Path("data/real_world_test"))
     parser.add_argument("--weights", type=Path, default=Path("models/v3_trained/forensivision_v3_best.pt"))

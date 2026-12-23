@@ -99,3 +99,14 @@ frontend/node_modules/
 frontend/dist/
 *.tsbuildinfo
 data/history/
+
+# Personal study guides, course templates, and Office/PDF deliverables
+docs/calisma_rehberi/
+proje_sablonu/
+sunum/
+scripts/_docx_to_pdf_edge.py
+scripts/_study_doc_utils.py
+scripts/build_study_guide_01_architecture.py
+scripts/build_study_guide_02_source_code.py
+scripts/build_forensivision_presentation.py
+scripts/build_ymh463_report_docx.py

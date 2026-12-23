@@ -145,13 +145,14 @@ def evaluate_detector(
     min_spatial_dist: float = 20.0,
     min_inliers: int = 4,
 ):
-    # 1. Clean
+    """Belirtilen SIFT/AKAZE ve CLAHE ayarlarını temiz, CoMoFoD ve DEFACTO kümelerinde test eder."""
+    # 1. Temiz görüntüler üzerinde yanlış alarm oranını ölç
     clean_correct = 0
     for s in clean_samples:
         img = _safe_read_image(s.image_path)
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         
-        # Test SIFT
+        # İsteğe bağlı CLAHE ön işlemesi sonrası SIFT özniteliklerini çıkar ve eşleştir
         if use_clahe:
             clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
             p_gray = clahe.apply(gray)
@@ -174,7 +175,7 @@ def evaluate_detector(
 
     clean_acc = (clean_correct / len(clean_samples)) * 100.0
 
-    # 2. CoMoFoD Dirty
+    # 2. CoMoFoD manipüle örnekleri üzerinde tespit oranını ölç
     cm_detected = 0
     for s in comofod_dirty_samples:
         img = _safe_read_image(s.image_path)
@@ -196,7 +197,7 @@ def evaluate_detector(
             
     cm_det_rate = (cm_detected / len(comofod_dirty_samples)) * 100.0
 
-    # 3. DEFACTO Dirty
+    # 3. DEFACTO manipüle örnekleri üzerinde tespit oranını ölç
     df_detected = 0
     for s in defacto_dirty_samples:
         img = _safe_read_image(s.image_path)
@@ -222,6 +223,7 @@ def evaluate_detector(
 
 
 def main():
+    """50'şer örneklik pilot kümeler üzerinde SIFT, CLAHE ve AKAZE kombinasyonlarını kıyaslar."""
     cmfd = CoMoFoDDataset("data/raw/comofod")
     clean_50 = [s for s in cmfd if s.is_authentic()][:50]
     cm_dirty_50 = [s for s in cmfd if not s.is_authentic()][:50]

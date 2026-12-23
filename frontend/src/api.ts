@@ -1,3 +1,9 @@
+/**
+ * ForensiVision V5 Backend API İstemcisi.
+ *
+ * Sağlık yoklaması, geçmiş analiz yönetimi ve SSE (Server-Sent Events) tabanlı
+ * canlı görsel analiz akışı için HTTP yardımcı fonksiyonlarını içerir.
+ */
 import type {
   AnalysisRecord,
   HealthResponse,
@@ -6,17 +12,21 @@ import type {
   SensitivityMode,
 } from './types';
 
+/**
+ * Hata yanıtından okunabilir bir mesaj çıkarır; JSON çözümlenemezse HTTP durum kodunu döndürür.
+ */
 async function readErrorMessage(resp: Response): Promise<string> {
   try {
     const data = (await resp.json()) as { detail?: string; message?: string };
     if (data.detail) return data.detail;
     if (data.message) return data.message;
   } catch {
-    // ignore JSON parse error
+    // JSON ayrıştırma hatasını yoksay ve genel HTTP durum mesajına düş
   }
   return `Sunucu hatası (HTTP ${resp.status})`;
 }
 
+/** Sunucu ve V5 model yükleme durumunu sorgular. */
 export async function fetchHealth(): Promise<HealthResponse> {
   const resp = await fetch('/api/health');
   if (!resp.ok) {
@@ -25,6 +35,7 @@ export async function fetchHealth(): Promise<HealthResponse> {
   return (await resp.json()) as HealthResponse;
 }
 
+/** Sayfalı geçmiş analiz kayıtlarını ve özet istatistikleri getirir. */
 export async function fetchHistory(limit = 50, offset = 0): Promise<HistoryResponse> {
   const resp = await fetch(`/api/history?limit=${limit}&offset=${offset}`);
   if (!resp.ok) {
@@ -33,6 +44,7 @@ export async function fetchHistory(limit = 50, offset = 0): Promise<HistoryRespo
   return (await resp.json()) as HistoryResponse;
 }
 
+/** Belirli bir kayıt kimliğine ait tek analiz detayını getirir. */
 export async function fetchHistoryItem(recordId: string): Promise<AnalysisRecord> {
   const resp = await fetch(`/api/history/${encodeURIComponent(recordId)}`);
   if (!resp.ok) {
@@ -41,6 +53,7 @@ export async function fetchHistoryItem(recordId: string): Promise<AnalysisRecord
   return (await resp.json()) as AnalysisRecord;
 }
 
+/** Belirtilen analiz kaydını ve ilişkili görsel varlıklarını siler. */
 export async function deleteHistoryItem(recordId: string): Promise<void> {
   const resp = await fetch(`/api/history/${encodeURIComponent(recordId)}`, {
     method: 'DELETE',
@@ -50,6 +63,10 @@ export async function deleteHistoryItem(recordId: string): Promise<void> {
   }
 }
 
+/**
+ * Görseli SSE akışı üzerinden analiz eder, ilerleme olaylarını `onProgress`
+ * geri çağrısına iletir ve tamamlandığında nihai `AnalysisRecord` nesnesini döndürür.
+ */
 export async function analyzeImageStream(
   file: File,
   sensitivity: SensitivityMode,
@@ -71,6 +88,7 @@ export async function analyzeImageStream(
     throw new Error('Canlı akış desteği bu tarayıcıda kullanılamıyor.');
   }
 
+  // Akış okuyucusu ve UTF-8 metin çözücüsü ile SSE olaylarını parça parça oku
   const reader = resp.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
@@ -81,6 +99,7 @@ export async function analyzeImageStream(
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
 
+    // SSE olayları çift yeni satır (\n\n) ile ayrılır; tamamlanmamış son parça tamponda tutulur
     const chunks = buffer.split('\n\n');
     buffer = chunks.pop() ?? '';
 
@@ -106,6 +125,7 @@ export async function analyzeImageStream(
           continue;
         }
 
+        // Olay türüne göre ilerleme bildir, hata fırlat veya nihai kaydı sakla
         if (event.type === 'progress') {
           onProgress({
             step: event.step ?? 0,
@@ -121,7 +141,7 @@ export async function analyzeImageStream(
     }
   }
 
-  // Kalan tamponu kontrol et
+  // Akış kapandığında tamponda kalan son SSE satırını kontrol et
   const tail = buffer.trim();
   if (!finalRecord && tail.startsWith('data:')) {
     try {
@@ -137,7 +157,7 @@ export async function analyzeImageStream(
         finalRecord = event.result;
       }
     } catch {
-      // ignore trailing noise
+      // Kuyruktaki eksik/bozuk veri parçasını yoksay
     }
   }
 

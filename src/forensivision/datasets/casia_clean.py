@@ -33,9 +33,11 @@ class CasiaV2Dataset(BaseDataset):
         self.strict_masks = strict_masks
 
     def load_samples(self) -> list[DatasetSample]:
+        """CASIA v2.0 dizinini tarar, GT maskelerini eşleştirir ve örnek listesini döndürür."""
         if not self.root_dir.is_dir():
             return []
 
+        # Desteklenen tüm görsel dosyalarını özyinelemeli olarak topla
         all_files = [
             f for f in self.root_dir.rglob("*")
             if f.is_file() and f.suffix.lower() in (".jpg", ".jpeg", ".png", ".tif", ".bmp")
@@ -69,6 +71,7 @@ class CasiaV2Dataset(BaseDataset):
             if "gt" in parent_lower or "mask" in parent_lower or "groundtruth" in parent_lower or stem_lower.endswith("_gt"):
                 continue
 
+            # Özgün (Au) ve Manipüle (Tp) görüntüleri dosya adlandırma kuralına göre ayrıştır
             if stem_lower.startswith("au_") or parent_lower == "au":
                 au_match = au_pattern.match(stem_lower)
                 if au_match:
@@ -90,6 +93,7 @@ class CasiaV2Dataset(BaseDataset):
                 )
 
             elif stem_lower.startswith("tp_") or parent_lower == "tp":
+                # Manipüle görüntü için eşleşen GT maskesini bul; strict_masks açıksa maskesizleri atla
                 mask_path = gt_masks.get(stem_lower)
                 if mask_path is None and self.strict_masks:
                     # v1'deki hatayı önle: Maskesi olmayan kirli görseli sıfır maskeyle eğitime sokma!
@@ -134,18 +138,22 @@ class CleanImageDataset(BaseDataset):
     """
 
     def __init__(self, root_dir: str | Path, dataset_name: str = "CleanPool") -> None:
+        """Temiz görüntü havuzu okuyucusunu kök dizin ve veri seti adıyla başlatır."""
         super().__init__(root_dir=root_dir, name=dataset_name, task_type="authentic")
 
     def load_samples(self) -> list[DatasetSample]:
+        """Kök dizindeki temiz görselleri tarar ve COCO ID tabanlı grup kimliğiyle örnek listesi üretir."""
         if not self.root_dir.is_dir():
             return []
 
+        # Desteklenen görselleri deterministik sıra ile topla
         all_files = [
             f for f in self.root_dir.rglob("*")
             if f.is_file() and f.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".tif", ".bmp")
         ]
         all_files.sort(key=lambda p: p.name)
 
+        # Dosya adından 12 haneli MS-COCO kimliğini ayıklayarak sahne sızıntısını önle
         coco_id_pattern = re.compile(r"(\d{12})$")
         samples: list[DatasetSample] = []
 

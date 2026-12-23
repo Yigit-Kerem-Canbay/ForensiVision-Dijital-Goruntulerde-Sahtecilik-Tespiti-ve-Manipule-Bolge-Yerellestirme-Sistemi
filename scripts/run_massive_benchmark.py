@@ -338,6 +338,7 @@ def run_evaluation_pool(
 # ANA PROGRAM
 # ---------------------------------------------------------------------------
 def main():
+    """Veri setlerini hazırlar, 6 paralel benchmark deneyini yürütür ve konsolide raporu kaydeder."""
     out_dir = PROJECT_ROOT / "data" / "output" / "experiments" / "massive_benchmark"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -599,6 +600,7 @@ def main():
     }
 
     def _numpy_json_default(obj):
+        """NumPy sayısal ve dizi türlerini JSON serileştirmesi için standart Python türlerine çevirir."""
         if isinstance(obj, (np.integer, np.int64, np.int32)):
             return int(obj)
         elif isinstance(obj, (np.floating, np.float64, np.float32)):

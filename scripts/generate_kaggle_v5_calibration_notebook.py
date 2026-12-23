@@ -26,11 +26,13 @@ Her kademede `@%90`, `@%92`, `@%95`, `@%97` Temiz Özgüllüğü eşikleri ve `Y
 
 
 def _read_model_source() -> str:
+    """`src/forensivision/models/forensivision_v2.py` dosyasını bağımsız olarak gömmek üzere okur."""
     m_path = Path("src/forensivision/models/forensivision_v2.py")
     return m_path.read_text(encoding="utf-8").replace("from __future__ import annotations", "").strip()
 
 
 def build_cell_2_setup_and_scanner() -> str:
+    """Donanım kurulumu, model mimarisi ve 3-kademe veri tarayıcısını içeren 2. hücreyi oluşturur."""
     model_src = _read_model_source()
     part_a = """# 1. Donanım, Model ve Sıfır-Sızıntılı 3-Kademe Veri Tarayıcısı
 import os
@@ -507,6 +509,7 @@ print(f'\\n💾 Kalibrasyon JSON kaydedildi: {CAL_OUT_PATH}', flush=True)
 
 
 def to_nb_cell(cell_type: str, source_text: str) -> dict:
+    """Verilen metni belirtilen türde ('code' veya 'markdown') Jupyter hücresine dönüştürür."""
     lines = [ln + "\n" for ln in source_text.splitlines()]
     if lines:
         lines[-1] = lines[-1].rstrip("\n")
@@ -518,6 +521,7 @@ def to_nb_cell(cell_type: str, source_text: str) -> dict:
 
 
 def main() -> None:
+    """V5 3-kademeli çözünürlük eşiği kalibrasyon notebook'unu (.ipynb) derleyip diske yazar."""
     cells = [
         to_nb_cell("markdown", CELL_1_MD),
         to_nb_cell("code", build_cell_2_setup_and_scanner()),

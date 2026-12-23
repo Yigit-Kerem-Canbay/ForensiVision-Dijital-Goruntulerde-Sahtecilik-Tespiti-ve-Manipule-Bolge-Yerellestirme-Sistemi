@@ -19,6 +19,7 @@ import numpy as np
 
 from forensivision.fusion.v5_engine import ForensiVisionV5Result
 
+# HTTP üzerinden erişimine izin verilen çıktı görseli dosya adları
 ALLOWED_ASSET_FILES: frozenset[str] = frozenset(
     {
         "original.jpg",
@@ -43,6 +44,7 @@ def _resize_max_side(
     max_side: int,
     interpolation: int = cv2.INTER_AREA,
 ) -> np.ndarray:
+    """En-boy oranını koruyarak uzun kenarı `max_side` piksel ile sınırlar."""
     h, w = image.shape[:2]
     long_side = max(h, w)
     if long_side <= max_side:
@@ -74,6 +76,7 @@ def save_visual_bundle(
     """Analiz sonuçlarından web-dostu görsel setini diske kaydeder."""
     asset_dir.mkdir(parents=True, exist_ok=True)
 
+    # Görüntüyü web gösterim boyutuna ölçekle ve olasılık/maske haritalarını aynı boyuta hizala
     disp_bgr = _resize_max_side(image_bgr, max_display_side, interpolation=cv2.INTER_AREA)
     dh, dw = disp_bgr.shape[:2]
 

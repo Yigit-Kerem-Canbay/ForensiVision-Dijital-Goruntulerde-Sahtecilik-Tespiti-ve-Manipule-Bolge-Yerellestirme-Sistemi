@@ -61,7 +61,11 @@ def _deterministic_bucket(scene_id: str, seed: int = 42) -> float:
 
 @dataclass(frozen=True)
 class IndexedSampleRecord:
-    """Manifest tablosunda yer alan zenginleştirilmiş v2 veri kaydı."""
+    """Manifest tablosunda yer alan zenginleştirilmiş v2 veri kaydı.
+
+    Her örnek için sahne kimliği, atanan veri bölümü (split), manipülasyon türü
+    ve disk üzerindeki dosya yollarını tek bir değişmez yapıda toplar.
+    """
 
     sample_id: str
     dataset_name: str
@@ -89,6 +93,7 @@ class SceneGroupedManifestBuilder:
         test_ratio: float = 0.10,
         seed: int = 42,
     ) -> None:
+        """Bölme oranlarını doğrular ve sahne gruplu ayırıcıyı başlatır."""
         total = train_ratio + val_ratio + calibration_ratio + test_ratio
         if abs(total - 1.0) > 1e-5:
             raise ValueError(f"Bölme oranları toplamı 1.0 olmalıdır, verilen: {total}")
@@ -124,6 +129,7 @@ class SceneGroupedManifestBuilder:
         records: list[IndexedSampleRecord] = []
         skipped_missing_mask = 0
 
+        # Her veri setindeki örnekleri tara; maskesiz manipüle örnekleri isteğe bağlı olarak atla
         for ds in datasets:
             for s in ds.samples:
                 is_auth = s.is_authentic()
@@ -178,6 +184,7 @@ class SceneGroupedManifestBuilder:
         }
         counts_by_dataset: dict[str, dict[str, int]] = {}
 
+        # Tüm kümeler arasında sahne ve manipülasyon türü dağılımını topla
         for r in records:
             scenes_by_split[r.split].add(r.canonical_scene_id)
             counts_by_split[r.split]["total"] += 1
@@ -248,10 +255,12 @@ class SceneGroupedManifestBuilder:
             "has_valid_mask",
         ]
 
+        # Manifest tablosunu CSV, sızıntı denetim özetini ise JSON olarak diske yaz
         with open(csv_path, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writeheader()
-            for r in records:
+            # Tüm kümeler arasında sahne ve manipülasyon türü dağılımını topla
+        for r in records:
                 writer.writerow(r.__dict__)
 
         with open(report_path, "w", encoding="utf-8") as f:

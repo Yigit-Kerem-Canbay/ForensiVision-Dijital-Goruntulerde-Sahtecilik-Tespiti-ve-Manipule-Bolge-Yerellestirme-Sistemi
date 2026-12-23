@@ -1,6 +1,16 @@
+/**
+ * ForensiVision V5 Frontend TypeScript Tip Tanımları.
+ *
+ * FastAPI backend uç noktalarıyla paylaşılan istek/yanıt veri sözleşmelerini,
+ * EXIF üst veri yapılarını ve SSE ilerleme olaylarını tanımlar.
+ */
+
+/** Karar eşiği hassasiyet modu (`balanced`: Dengeli, `strict`: Sıkı). */
 export type SensitivityMode = 'balanced' | 'strict';
+/** Analiz sonucunda atanan üç seviyeli adli karar sınıfı. */
 export type VerdictType = 'clean' | 'suspicious' | 'tampered';
 
+/** Çözünürlük kademesine göre çıkarım modu ve karar eşiklerini tutan yapılandırma. */
 export interface TierConfig {
   mode: 'single_tta' | 'six_pass';
   balanced: number;
@@ -8,6 +18,7 @@ export interface TierConfig {
   label_tr: string;
 }
 
+/** `/api/health` uç noktasından dönen sunucu ve model durum yanıtı. */
 export interface HealthResponse {
   status: 'ok' | 'degraded';
   model_loaded: boolean;
@@ -17,6 +28,7 @@ export interface HealthResponse {
   tiers: Record<string, TierConfig>;
 }
 
+/** Görüntüden çıkarılan EXIF kamera, yazılım ve tarih üst verileri. */
 export interface ExifMetadata {
   has_exif: boolean;
   format?: string;
@@ -31,6 +43,7 @@ export interface ExifMetadata {
   raw_summary?: Record<string, string>;
 }
 
+/** Bir analiz kaydına ait görsel çıktıların `/api/assets/...` URL haritası. */
 export interface AssetUrls {
   original: string;
   heatmap: string;
@@ -39,6 +52,7 @@ export interface AssetUrls {
   thumb: string;
 }
 
+/** Veritabanında saklanan ve API üzerinden sunulan tam analiz kaydı. */
 export interface AnalysisRecord {
   id: string;
   created_at: string;
@@ -62,6 +76,7 @@ export interface AnalysisRecord {
   assets: AssetUrls;
 }
 
+/** Geçmiş analizlerin karar sınıfına göre özet sayımları. */
 export interface HistoryStats {
   total: number;
   clean: number;
@@ -69,11 +84,13 @@ export interface HistoryStats {
   tampered: number;
 }
 
+/** `/api/history` uç noktasından dönen sayfalı liste ve istatistik yanıtı. */
 export interface HistoryResponse {
   items: AnalysisRecord[];
   stats: HistoryStats;
 }
 
+/** SSE akışı üzerinden iletilen anlık tarama adımı olayı. */
 export interface ProgressEvent {
   step: number;
   total: number;

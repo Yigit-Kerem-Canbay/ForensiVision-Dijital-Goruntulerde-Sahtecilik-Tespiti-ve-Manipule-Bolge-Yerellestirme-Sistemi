@@ -30,12 +30,14 @@ Bu notebook, şampiyon **`forensivision_v5_best.pt`** modelini gerçek dünyadak
 
 
 def _read_model_source() -> str:
+    """`src/forensivision/models/forensivision_v2.py` dosyasını bağımsız olarak gömmek üzere okur."""
     m_path = Path("src/forensivision/models/forensivision_v2.py")
     m_code = m_path.read_text(encoding="utf-8")
     return m_code.replace("from __future__ import annotations", "").strip()
 
 
 def build_cell_2_setup() -> str:
+    """Donanım kurulumu, üretim eşikleri ve ForensiVisionV2Net model kaynağını içeren 2. hücreyi oluşturur."""
     model_src = _read_model_source()
     header = """# 1. Donanım, Ortam, Eşikler ve ForensiVisionV2Net Mimarisi
 import os
@@ -910,6 +912,7 @@ print(f'\\n💾 Tam Rapor Kaydedildi: {REPORT_PATH}', flush=True)
 
 
 def to_nb_cell(cell_type: str, source_text: str) -> dict:
+    """Verilen metni belirtilen türde ('code' veya 'markdown') Jupyter hücresine dönüştürür."""
     lines = [ln + "\n" for ln in source_text.splitlines()]
     if lines:
         lines[-1] = lines[-1].rstrip("\n")
@@ -921,6 +924,7 @@ def to_nb_cell(cell_type: str, source_text: str) -> dict:
 
 
 def main() -> None:
+    """V5 ~49.4K sıfır-sızıntılı nihai üretim ve stres testi notebook'unu (.ipynb) derleyip diske yazar."""
     cells = [
         to_nb_cell("markdown", CELL_1_MD),
         to_nb_cell("code", build_cell_2_setup()),

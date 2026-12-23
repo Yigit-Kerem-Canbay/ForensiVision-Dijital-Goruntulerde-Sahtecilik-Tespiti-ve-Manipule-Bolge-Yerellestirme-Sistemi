@@ -9,6 +9,7 @@ ve başarım ölçümü modüllerini içerir.
 __version__ = "0.1.0"
 __author__ = "Yiğit Kerem Canbay"
 
+# Dışa aktarılan temel hibrit füzyon arayüzleri
 from forensivision.fusion import (
     FusionConfig,
     FusionResult,

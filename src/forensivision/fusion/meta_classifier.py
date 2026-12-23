@@ -71,6 +71,7 @@ class ForensicEvidenceVector:
     diagnostics: dict[str, Any]
 
     def to_feature_dict(self) -> dict[str, float]:
+        """16 boyutlu özellik vektörünü okunabilir `{özellik_adı: değer}` sözlüğüne dönüştürür."""
         return {name: float(self.features[i]) for i, name in enumerate(FEATURE_NAMES)}
 
 
@@ -115,6 +116,7 @@ def compute_region_discrepancy(
     if np.count_nonzero(inside) == 0 or np.count_nonzero(outside) == 0:
         return 1.0, 0.0
 
+    # 16x16 ve daha küçük yamalar dışında ELA ve yerel gürültü haritalarını hesapla
     ela_res = analyze_ela(img_s, quality=90, is_jpeg=True)
     noise_res = analyze_noise_inconsistency(img_s, window_size=9)
     ela_map = ela_res.raw_difference
@@ -140,6 +142,7 @@ class StackingForensicClassifier:
     """
 
     def __init__(self, target_specificity: float = 0.93) -> None:
+        """GBDT ve Lojistik Regresyon alt modellerini ve hedef temiz özgüllüğü başlatır."""
         self.target_specificity = target_specificity
         self.gbdt = HistGradientBoostingClassifier(
             max_iter=120,
@@ -162,6 +165,7 @@ class StackingForensicClassifier:
         y_cal: np.ndarray | None = None,
     ) -> dict[str, float]:
         """Meta-sınıflandırıcıyı eğitir ve kalibrasyon kümesinde Temiz >= hedef özgüllük eşiğini seçer."""
+        # Özellikleri z-skoru ile standartlaştırıp GBDT + Lojistik Regresyon topluluğunu eğit
         self.feature_means = X_train.mean(axis=0).astype(np.float32)
         self.feature_stds = np.maximum(X_train.std(axis=0), 1e-5).astype(np.float32)
 
@@ -170,6 +174,7 @@ class StackingForensicClassifier:
         self.logreg.fit(X_tr_norm, y_train)
         self.is_fitted = True
 
+        # Kalibrasyon kümesi (yoksa eğitim kümesi) üzerinde hedef özgüllüğü sağlayan eşiği belirle
         X_eval = X_cal if X_cal is not None else X_train
         y_eval = y_cal if y_cal is not None else y_train
 
@@ -201,6 +206,7 @@ class StackingForensicClassifier:
         single = X.ndim == 1
         X_2d = X.reshape(1, -1) if single else X
 
+        # Eğitilmiş modda 0.65*GBDT + 0.35*LogReg birleşimi; aksi halde analitik ağırlıklı skor kullan
         if self.is_fitted:
             X_norm = (X_2d - self.feature_means) / self.feature_stds
             p_gbdt = self.gbdt.predict_proba(X_norm)[:, 1]

@@ -1,3 +1,9 @@
+/**
+ * ForensiVision V5 Görsel Yükleme ve Yapılandırma (UploadZone) Bileşeni.
+ *
+ * Sürükle-bırak veya dosya seçici ile görsel kabul eder, seçilen görselin
+ * önizlemesini gösterir, karar hassasiyet modunu seçtirir ve analizi başlatır.
+ */
 import { useRef, useState } from 'react';
 import {
   UploadCloud,
@@ -11,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { SensitivityMode } from '../types';
 
+/** UploadZone bileşeni özellik sözleşmesi. */
 interface UploadZoneProps {
   selectedFile: File | null;
   previewUrl: string | null;
@@ -22,14 +29,19 @@ interface UploadZoneProps {
   onStartAnalysis: () => void;
 }
 
+// Kabul edilen MIME görüntü türleri
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/tiff', 'image/bmp'];
 
+/** Bayt cinsinden dosya boyutunu okunabilir B / KB / MB biçimine dönüştürür. */
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+/**
+ * Görsel yükleme, hassasiyet seçimi ve mimari özet kartlarını içeren ana giriş ekranı.
+ */
 export function UploadZone({
   selectedFile,
   previewUrl,
@@ -43,6 +55,7 @@ export function UploadZone({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
 
+  // Seçilen veya bırakılan ilk dosyanın desteklenen görüntü uzantısı/MIME türünde olduğunu doğrular
   const handleFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const f = files[0];
@@ -78,6 +91,7 @@ export function UploadZone({
           onChange={(e) => handleFiles(e.target.files)}
         />
 
+        {/* Dosya seçilmediyse sürükle-bırak alanı; seçildiyse önizleme ve hassasiyet ayarları */}
         {!selectedFile || !previewUrl ? (
           <div
             onDragOver={(e) => {

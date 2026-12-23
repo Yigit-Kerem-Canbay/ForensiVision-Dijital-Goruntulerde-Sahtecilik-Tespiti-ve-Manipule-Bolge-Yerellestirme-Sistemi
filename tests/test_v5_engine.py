@@ -1,5 +1,9 @@
 """
 ForensiVision V5 — Üretim Çıkarım Motoru ve EXIF Birim/Entegrasyon Testleri.
+
+Bu test paketi; çözünürlük katmanı yönlendirmesini, 8'in katı akıllı letterbox hizalamasını,
+EXIF yönelim/yazılım ayrıştırmasını, V5 çıkarım motorunun aşamalı ilerleme ve sıfır yanlış
+pozitif kapılama davranışını doğrular.
 """
 
 from __future__ import annotations
@@ -39,6 +43,8 @@ def _make_jpeg_with_exif(width: int = 160, height: int = 100) -> bytes:
 
 
 def test_resolution_tier_routing_and_thresholds():
+    """Görsel boyutlarına göre doğru çözünürlük katmanının seçildiğini ve kalibre edilmiş eşik değerlerinin korunduğunu doğrular."""
+    # Katman sınır değerleri için yönlendirme kontrolleri
     assert select_resolution_tier(256, 512) == "small_le_512"
     assert select_resolution_tier(512, 512) == "small_le_512"
     assert select_resolution_tier(513, 400) == "medium_513_1280"
@@ -46,6 +52,7 @@ def test_resolution_tier_routing_and_thresholds():
     assert select_resolution_tier(1281, 900) == "large_gt_1280"
     assert select_resolution_tier(3060, 4080) == "large_gt_1280"
 
+    # Her katman için balanced ve strict karar eşiklerini doğrula
     assert TIER_CONFIGS["small_le_512"]["balanced"] == pytest.approx(0.2796)
     assert TIER_CONFIGS["small_le_512"]["strict"] == pytest.approx(0.3329)
     assert TIER_CONFIGS["medium_513_1280"]["balanced"] == pytest.approx(0.3035)
@@ -55,6 +62,8 @@ def test_resolution_tier_routing_and_thresholds():
 
 
 def test_smart_letterbox_alignment():
+    """Akıllı letterbox dönüşümünün hedef kare boyuta doldurma yaparken dolgu sınırlarını 8'in katına hizaladığını doğrular."""
+    # Dikdörtgen test görüntüsü üzerinde letterbox uygula
     img = np.zeros((300, 480, 3), dtype=np.uint8)
     sq, val, (left, top, nw, nh) = smart_letterbox_to_square(img, target_size=512)
     assert sq.shape == (512, 512, 3)
@@ -68,6 +77,8 @@ def test_smart_letterbox_alignment():
 
 
 def test_exif_extraction_and_orientation_transpose():
+    """EXIF kamera, düzenleme yazılımı ve Orientation=6 bilgisinin doğru okunduğunu ve görselin yönelime göre döndürüldüğünü test eder."""
+    # EXIF meta verilerini ayrıştır ve alanları kontrol et
     jpeg_bytes = _make_jpeg_with_exif(width=160, height=100)
     exif = extract_exif_metadata(image_bytes=jpeg_bytes)
     assert exif["has_exif"] is True
@@ -85,6 +96,7 @@ def test_exif_extraction_and_orientation_transpose():
 
 
 def test_exif_graceful_on_corrupt_and_empty_bytes():
+    """Boş veya bozuk bayt dizilerinde EXIF okuyucunun çökmeden varsayılan sonuç döndürdüğünü ve çözücünün ValueError fırlattığını doğrular."""
     assert extract_exif_metadata(image_bytes=b"")["has_exif"] is False
     assert extract_exif_metadata(image_bytes=b"not-an-image")["has_exif"] is False
     with pytest.raises(ValueError):
@@ -105,6 +117,8 @@ def test_v5_engine_modes_shapes_progress_and_zero_fp_gating(
     expected_tier: str,
     expected_steps: int,
 ):
+    """Farklı çözünürlük katmanlarında çıktı şekillerini, ilerleme geri çağrım adımlarını, uyarı üretimini ve sıfır FP kapılamasını doğrular."""
+    # CPU üzerinde izole V5 motoru ve sentetik test görüntüsü hazırla
     model = ForensiVisionV2Net(pretrained_backbone=False)
     engine = ForensiVisionV5Engine(model=model, device="cpu", input_size=256, med_long_side=512)
 
@@ -118,6 +132,7 @@ def test_v5_engine_modes_shapes_progress_and_zero_fp_gating(
         progress_callback=lambda step, total, label: events.append((step, total, label)),
     )
 
+    # Çıkarım sonuçlarını, ilerleme adımlarını ve JSON serileştirmesini doğrula
     assert res.resolution_tier == expected_tier
     assert res.binary_mask.shape == (height, width)
     assert res.probability_map.shape == (height, width)
@@ -140,6 +155,7 @@ def test_v5_engine_modes_shapes_progress_and_zero_fp_gating(
 
 @pytest.mark.skipif(not DEFAULT_V5_WEIGHTS.exists(), reason="V5 checkpoint not present locally")
 def test_v5_engine_loads_real_checkpoint_and_predicts_bytes():
+    """Yerel V5 ağırlık dosyası mevcut olduğunda kontrol noktasının yüklenip ham JPEG baytları üzerinden tahmin ürettiğini doğrular."""
     engine = ForensiVisionV5Engine.from_checkpoint(DEFAULT_V5_WEIGHTS, device="cpu")
     jpeg_bytes = _make_jpeg_with_exif(width=220, height=180)
     res, bgr = engine.predict_bytes(jpeg_bytes, sensitivity="strict")

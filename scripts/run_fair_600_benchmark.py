@@ -31,6 +31,7 @@ from forensivision.copy_move import CopyMoveConfig, detect_copy_move
 
 
 def read_image_safe(path: Path):
+    """Görüntüyü bellek tamponu üzerinden okuyarak BGR formatında döndürür."""
     with open(path, "rb") as f:
         buf = f.read()
     arr = np.frombuffer(buf, dtype=np.uint8)
@@ -38,6 +39,7 @@ def read_image_safe(path: Path):
 
 
 def read_mask_safe(path: Path):
+    """Doğruluk maskesini bellek tamponu üzerinden gri tonlamalı olarak okur."""
     with open(path, "rb") as f:
         buf = f.read()
     arr = np.frombuffer(buf, dtype=np.uint8)
@@ -45,6 +47,7 @@ def read_mask_safe(path: Path):
 
 
 def collect_fair_600_samples():
+    """200 temiz COCO, 200 DEFACTO Copy-Move ve 200 DEFACTO Splicing örneğini toplar."""
     random.seed(42)
 
     # 1. 200 Gerçek Temiz Görsel (COCO Orijinalleri)
@@ -86,10 +89,12 @@ def collect_fair_600_samples():
 
 
 def run_fair_benchmark():
+    """600 görsel üzerinde Saf U-Net modeli ile 4 Katmanlı Hibrit Füzyon sistemini karşılaştırır."""
     print("=" * 80)
     print("🔬 FORENSIVISION 600 GÖRSEL ADİL KARŞILAŞTIRMA BENCHMARK TESTİ")
     print("=" * 80)
 
+    # ONNX Runtime çıkarım oturumunu ve örnek havuzunu hazırla
     model_path = PROJECT_ROOT / "models" / "forensivision_model.onnx"
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 4
@@ -241,6 +246,7 @@ def run_fair_benchmark():
         }
     }
 
+    # Sonuçları JSON dosyasına yaz ve karşılaştırma tablosunu konsola bas
     with open("benchmark_600_fair_comparison.json", "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=2)
 

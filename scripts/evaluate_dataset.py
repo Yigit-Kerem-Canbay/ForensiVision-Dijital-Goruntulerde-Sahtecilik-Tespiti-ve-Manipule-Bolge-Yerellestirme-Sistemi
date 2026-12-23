@@ -687,6 +687,7 @@ def _build_markdown_report(s: dict[str, Any]) -> str:
 
 
 def main() -> None:
+    """Komut satırı argümanlarını ayrıştırır, değerlendirmeyi başlatır ve özet metrikleri yazdırır."""
     parser = argparse.ArgumentParser(description="ForensiVision Veri Seti Değerlendirme Betiği")
     parser.add_argument("--dataset", type=str, default="comofod", help="Veri seti adı ('comofod', 'columbia', 'defacto')")
     parser.add_argument("--root", type=str, default="data/raw/comofod", help="Veri seti kök dizini")

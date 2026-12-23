@@ -1,1 +1,1 @@
-"""ForensiVision Test Paketi."""
+"""ForensiVision doğrulama, birim ve entegrasyon test paketi."""

@@ -13,8 +13,11 @@ import torch.nn as nn
 import torchvision.models as models
 
 class ForensicUNet(nn.Module):
+    """ResNet-34 kodlayıcılı, segmentasyon ve sınıflandırma başlıklı çift çıktılı U-Net mimarisi."""
+
     def __init__(self, pretrained=False):
         super().__init__()
+        # Kodlayıcı (Encoder) katmanları: ResNet-34 omurgası
         base = models.resnet34(weights=None)
         self.in_block = nn.Sequential(base.conv1, base.bn1, base.relu)
         self.pool = base.maxpool
@@ -23,6 +26,7 @@ class ForensicUNet(nn.Module):
         self.enc3 = base.layer3
         self.enc4 = base.layer4
 
+        # Çözücü (Decoder) katmanları: skip-connection destekli yukarı örnekleme
         self.up4 = nn.ConvTranspose2d(512, 256, 2, stride=2)
         self.dec4 = nn.Sequential(nn.Conv2d(256 + 256, 256, 3, padding=1), nn.BatchNorm2d(256), nn.ReLU(True))
 
@@ -41,6 +45,7 @@ class ForensicUNet(nn.Module):
             nn.Conv2d(16, 1, 1)
         )
 
+        # Sınıflandırma başlığı (Görüntü düzeyi sahtecilik skoru)
         self.avg_pool = nn.AdaptiveAvgPool2d((1, 1))
         self.cls_head = nn.Sequential(
             nn.Linear(512, 64), nn.ReLU(True),
@@ -49,6 +54,7 @@ class ForensicUNet(nn.Module):
         )
 
     def forward(self, x):
+        """İleri yayılım: piksel bazlı segmentasyon maskesi ve görüntü düzeyi sınıflandırma çıktısı üretir."""
         x0 = self.in_block(x)
         x1 = self.enc1(self.pool(x0))
         x2 = self.enc2(x1)
@@ -68,6 +74,7 @@ class ForensicUNet(nn.Module):
 
 
 def export():
+    """Eğitilmiş PyTorch ağırlıklarını yükler, ONNX'e aktarır ve ONNXRuntime ile sayısal tutarlılığı doğrular."""
     print("=" * 70)
     print("🚀 ForensiVision ONNX Dışa Aktarımı Başlatılıyor...")
     print("=" * 70)
@@ -85,6 +92,7 @@ def export():
     model.eval()
     print(f"✅ PyTorch model ağırlıkları yüklendi ({weights_path.name})")
 
+    # Dinamik batch boyutlu ONNX dışa aktarımını gerçekleştir
     dummy_input = torch.randn(1, 3, 256, 256, dtype=torch.float32)
     onnx_path = Path("models/forensivision_model.onnx")
 

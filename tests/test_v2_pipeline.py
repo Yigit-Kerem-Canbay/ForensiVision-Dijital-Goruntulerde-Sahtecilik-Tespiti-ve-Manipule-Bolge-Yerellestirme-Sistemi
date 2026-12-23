@@ -70,6 +70,7 @@ def test_canonical_scene_id_locks_coco_and_defacto_together(tmp_path):
         group_id="000000000071",
     )
 
+    # Kanonik sahne kimliklerinin eşleştiğini ve aynı split'e atandığını doğrula
     id_coco = compute_canonical_scene_id(s_coco, "COCO_Clean")
     id_cm = compute_canonical_scene_id(s_defacto_cm, "DEFACTO")
     id_sp = compute_canonical_scene_id(s_defacto_sp, "DEFACTO")
@@ -87,6 +88,7 @@ def test_degradation_and_synthetic_copymove():
     rng = np.random.default_rng(123)
     clean_bgr = rng.integers(20, 230, size=(320, 400, 3), dtype=np.uint8)
 
+    # Sentetik Copy-Move klonlama örneği üret ve maske bütünlüğünü kontrol et
     gen = SyntheticCopyMoveGenerator(seed=42)
     cm_sample = gen.generate(clean_bgr)
 
@@ -96,6 +98,7 @@ def test_degradation_and_synthetic_copymove():
     assert np.count_nonzero(cm_sample.target_mask) > 100
     assert np.count_nonzero(cm_sample.combined_mask) >= np.count_nonzero(cm_sample.target_mask)
 
+    # Tüm format-bağımsız bozulma zincirlerini uygula ve boyut korunumunu doğrula
     deg = FormatAgnosticDegrader(seed=42)
     for mode in ("lossless_png", "single_jpeg", "double_jpeg", "whatsapp", "webp", "noise_jpeg"):
         res = deg.apply_random_chain(cm_sample.forged_bgr, cm_sample.combined_mask, mode=mode)
@@ -112,6 +115,7 @@ def test_srm_bayar_constraint_and_v2_net_step():
     total_kernel_sum = bayar_w.sum(dim=(1, 2, 3))
     assert torch.allclose(total_kernel_sum, torch.zeros_like(total_kernel_sum), atol=1e-4)
 
+    # Çift akışlı ağ üzerinde ileri/geri yayılım adımını ve kayıp sonluluğunu doğrula
     model = ForensiVisionV2Net(pretrained_backbone=False)
     criterion = ForensiVisionV2Loss()
 

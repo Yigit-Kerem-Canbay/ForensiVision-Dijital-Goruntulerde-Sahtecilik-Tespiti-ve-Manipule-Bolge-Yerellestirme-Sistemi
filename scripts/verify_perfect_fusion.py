@@ -1,20 +1,32 @@
+"""
+Hibrit Füzyon Kalibrasyon Doğrulama Betiği.
+
+Bu betik; ONNX tabanlı derin öğrenme modeli ile SIFT Copy-Move doğrulayıcısının
+kalibre edilmiş birleşimini CoMoFoD ve DEFACTO veri setlerinden seçilen
+100'er örneklik 4 alt küme üzerinde hızlıca doğrular.
+"""
+
 import sys
 from pathlib import Path
 import cv2
 import numpy as np
 import onnxruntime as ort
 
+# Proje kök dizinini Python yoluna ekle ve gerekli modülleri içe aktar
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from forensivision.copy_move import CopyMoveConfig, detect_copy_move
 
+# Veri seti ve ONNX model yollarını tanımla
 DATA_ROOT = Path("C:/Users/yigit/Desktop/Sayısal Görünntü İşleme Veri Seti")
 MODEL_PATH = PROJECT_ROOT / "models" / "forensivision_model.onnx"
 
+# ONNX Runtime çıkarım oturumunu 8 CPU iş parçacığı ile başlat
 opts = ort.SessionOptions()
 opts.intra_op_num_threads = 8
 session = ort.InferenceSession(str(MODEL_PATH), opts, providers=["CPUExecutionProvider"])
 
+# SIFT Copy-Move dedektörü için kalibre edilmiş yapılandırma
 sift_cfg = CopyMoveConfig(
     hull_fill_guard=True,
     spatial_cluster_guard=True,
@@ -25,12 +37,14 @@ sift_cfg = CopyMoveConfig(
     min_inliers=6,
 )
 
+# ImageNet normalizasyon sabitleri
 mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 
 def predict(img_bgr):
-    # 1. DL Inference
+    """Tek bir BGR görüntü üzerinde DL çıkarımı ve gerektiğinde SIFT doğrulaması çalıştırır."""
+    # 1. Derin öğrenme (ONNX) çıkarımı ve ön işleme
     img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
     img_res = cv2.resize(img_rgb, (256, 256), interpolation=cv2.INTER_AREA)
     norm = ((img_res.astype(np.float32) / 255.0) - mean) / std
@@ -69,6 +83,7 @@ def predict(img_bgr):
 
 
 def evaluate_set(name, paths, is_clean):
+    """Verilen dosya yolları kümesi üzerinde doğruluk yüzdesini hesaplar ve yazdırır."""
     correct = 0
     for p in paths:
         with open(p, "rb") as f:
@@ -87,6 +102,7 @@ def evaluate_set(name, paths, is_clean):
 
 
 def main():
+    """4 farklı test kümesinden 100'er örnek seçerek hibrit füzyon kalibrasyonunu doğrular."""
     rng = np.random.RandomState(42)
     com_dir = DATA_ROOT / "CoMoFoD_small_v2"
     all_pngs = list(com_dir.glob("*.png"))
